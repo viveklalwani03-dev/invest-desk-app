@@ -23,13 +23,17 @@ const normTape = d => { if (!d) return null; if (d.items) return d.items; if (!d
 const find = s => { const it = normTape(FEEDDATA?.desk_markets) || []; return it.find(i => i.symbol === s) };
 
 // ---- NEWS: every story explained ----
+// Stories load from stories.json (written daily by /news); content.js is the offline fallback.
+let ST = STORIES, AS = ASOF;
+fetch("stories.json?" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => { if (j.stories && j.stories.length) { ST = j.stories; AS = j.asof; if (view === "news") render() } }).catch(() => { });
+const srcs = s => (s.src || []).filter(u => /^https:\/\//.test(u.url)).map(u => `<a href="${esc(u.url)}" rel="noopener" target="_blank">${esc(u.name)}${u.date ? " (" + esc(u.date) + ")" : ""}</a>`).join(" · ");
 function vNews() {
   const strip = ["SPY", "QQQ", "^VIX", "^TNX", "CAD=X"].map(s => { const i = find(s); return i ? `<span class="chip t" data-k="${esc(s.toLowerCase())}">${esc(s)} ${esc(i.price)} ${pc(i.chg_pct)}</span>` : "" }).join("");
   const done = store.get("quiz.stories", {});
-  return `<p class="n">Briefing snapshot as of ${ASOF}. Tap any dotted word to learn it.</p><div class="strip">${strip || '<span class="na">live prices not loaded</span>'}</div>` +
-    STORIES.map(s => `<article class="card"><span class="tag">${esc(s.tag)}</span><h3>${esc(s.title)}</h3>
+  return `<p class="n">Briefing snapshot as of ${esc(AS)}. Tap any dotted word to learn it.</p><div class="strip">${strip || '<span class="na">live prices not loaded</span>'}</div>` +
+    ST.map(s => `<article class="card"><span class="tag">${esc(s.tag)}</span><h3>${esc(s.title)}</h3>
     <h4>What happened</h4><p>${x(s.what)}</p><h4>Why it matters</h4><p>${x(s.why)}</p><h4>What to watch</h4><p>${x(s.watch)}</p>
-    <details><summary>Test yourself</summary><p><b>${esc(s.q.q)}</b></p><p class="why">${x(s.q.a)}</p></details></article>`).join("") +
+    <details><summary>Test yourself</summary><p><b>${esc(s.q.q)}</b></p><p class="why">${x(s.q.a)}</p></details>${s.src ? `<p class="n">Sources: ${srcs(s)}</p>` : ""}</article>`).join("") +
     `<p class="n">Headlines and snippets only; full articles were not read. Not advice.</p>`;
 }
 
