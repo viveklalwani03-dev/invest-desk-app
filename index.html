@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Desk">
+<meta name="theme-color" content="#0b0e13"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.svg">
+<title>Invest Desk</title>
+<style>
+:root{--bg:#0b0e13;--p:#141922;--l:#252c38;--t:#e6e9ef;--m:#8a93a3;--a:#ffb000;--g:#2ecc71;--r:#ff5a5f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:env(safe-area-inset-top) 10px 40px}
+header{display:flex;justify-content:space-between;align-items:baseline;padding:12px 2px}h1{font-size:16px;margin:0;color:var(--a)}
+.n{color:var(--m);font-size:11px}.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+section{background:var(--p);border:1px solid var(--l);border-radius:8px;padding:10px}h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--a);margin:0 0 6px}
+table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-top:1px solid var(--l);vertical-align:top}td:last-child{text-align:right}
+.up{color:var(--g)}.dn{color:var(--r)}.na{color:var(--m)}.tag{display:inline-block;border:1px solid var(--a);color:var(--a);border-radius:4px;padding:0 5px;font-size:10px;margin-bottom:6px}
+</style></head><body>
+<header><h1>INVEST DESK</h1><span class="n" id="stamp">loading…</span></header>
+<div class="grid" id="g"></div>
+<p class="n">Research and paper simulation only. Not advice. Prices are end-of-day or delayed. Missing data says "not available".</p>
+<script>
+const FEED="https://itwpdhbtklqgcmlzpphe.supabase.co/functions/v1/desk-feed";
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pc=v=>v==null?'<span class="na">n/a</span>':`<span class="${v>=0?"up":"dn"}">${v>0?"+":""}${(+v).toFixed(2)}%</span>`;
+const tape=(t,d)=>sec(t,d,d&&d.items&&d.items.length?`<table>${d.items.map(i=>`<tr><td>${esc(i.name||i.symbol)}</td><td>${esc(i.price)}</td><td>${pc(i.chg_pct)}</td></tr>`).join("")}</table>`:null,d&&d.asof);
+function sec(title,d,body,asof){return`<section><h2>${esc(title)}</h2>${body??'<span class="na">not available (not published yet)</span>'}${asof?`<div class="n">as of ${esc(asof)}</div>`:""}</section>`}
+const views=[
+ d=>tape("Indices",d.desk_markets),d=>tape("Rates & FX",d.desk_rates_fx),d=>tape("Commodities",d.desk_commodities),
+ d=>{const p=d.desk_paper;return sec("Paper books",p,p&&p.books?`<span class="tag">SIMULATED</span><table>${p.books.map(b=>`<tr><td>${esc(b.name)}</td><td>${esc(b.equity)}</td><td>${pc(b.day_pct)}</td></tr>`).join("")}</table>`:null,p&&p.asof)},
+ d=>{const b=d.desk_brief;return sec("Brief",b,b?`<div>Regime: <b>${esc(b.regime||"n/a")}</b></div><div class="n">${esc(b.why||"")}</div>`:null,b&&b.asof)},
+ d=>{const l=d.desk_learn;return sec("If bought before the move",l,l&&l.items?`<table>${l.items.map(i=>i.status?`<tr><td>${esc(i.symbol)}</td><td class="na">${esc(i.status)}</td></tr>`:`<tr><td>${esc(i.symbol)}<div class="n">${esc(i.event||"")}</div></td><td>${pc(i.ret_pct)}<div class="n">SPY ${pc(i.spy_pct)}</div></td></tr>`).join("")}</table><div class="n">${esc(l.note)}</div>`:null,l&&l.asof)},
+ d=>{const a=d.desk_alerts;return sec("Alerts",a,a&&a.items&&a.items.length?`<table>${a.items.map(i=>`<tr><td>${esc(i.title)}</td></tr>`).join("")}</table>`:null,a&&a.asof)}];
+async function load(){try{const r=await fetch(FEED);if(!r.ok)throw 0;const d=await r.json();$("#g").innerHTML=views.map(v=>v(d)).join("");$("#stamp").textContent="feed "+new Date(d.at).toLocaleTimeString()}catch(e){$("#stamp").textContent="feed unavailable"}}
+load();setInterval(load,300000);if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+</script></body></html>
