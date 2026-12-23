@@ -1,0 +1,87 @@
+{
+ "asof": "Dec 22, 2026",
+ "stories": [
+  {
+   "tag": "Chips",
+   "title": "Broadcom jumped on earnings. Was buying before it smart?",
+   "what": "Broadcom reported results and AI revenue guidance that beat expectations. The stock rose 8.7% in one day. It closed at $316.37 on Dec 9, just before the report, and $399.79 on Dec 21.",
+   "why": "Buying at that Dec 9 close would be up 26.4% now. But the same week AMD fell about 4% on the same theme. Before the report you faced a coin-flip gap. The win does not prove the decision was good: that is hindsight bias. Broadcom is also still 17% below its 52-week high and fell 39.5% from peak to trough this year.",
+   "watch": "Does guidance keep rising, or has the market priced in perfection?",
+   "q": {
+    "q": "You bought Broadcom the day before earnings and made 26%. Was it a good decision?",
+    "a": "You can't tell from the result. Judge it by the risk you took and whether the position size fit your plan. A coin flip that lands your way is still a coin flip."
+   },
+   "src": [
+    {
+     "name": "Motley Fool (cited in Lesson 1; article link not kept)",
+     "url": "https://www.fool.com/",
+     "date": "Dec 2026"
+    },
+    {
+     "name": "247wallst (cited in Lesson 1; article link not kept)",
+     "url": "https://247wallst.com/",
+     "date": "Dec 2026"
+    }
+   ]
+  },
+  {
+   "tag": "Chips",
+   "title": "Micron beat, then fell. Why?",
+   "what": "Micron reported a $63.61B quarter and said its HBM memory is sold out through 2027. The stock still closed at $859.81 on earnings day and fell to $800 by Dec 21 (-7.0%). It is down 34% from its 52-week high but up 189% in a year.",
+   "why": "The market already priced in great news. Memory is cyclical, so investors worry about the peak and ask whether growth is still accelerating. Micron also flagged export controls and weak China consumer demand. A strong result can sell off when expectations are higher than the result.",
+   "watch": "Memory prices, HBM supply deals, and any export-control change.",
+   "q": {
+    "q": "Why can a company beat forecasts and its stock fall?",
+    "a": "Price already contains expectations. What moves it is the result versus those expectations, and the outlook, not the result alone."
+   },
+   "src": [
+    {
+     "name": "Reuters (cited in Lesson 1; article link not kept)",
+     "url": "https://www.reuters.com/",
+     "date": "Dec 17, 2026"
+    }
+   ]
+  },
+  {
+   "tag": "Policy",
+   "title": "The House voted to tighten chip export limits",
+   "what": "On Dec 21 a New York Times headline reported the House voting unanimously to tighten chip export restrictions. I found no source confirming a Senate vote, so this is not law. A bill needs both chambers and a signature.",
+   "why": "Tighter export controls cut sales to China for US chipmakers, which Micron already named as a headwind. For a portfolio it adds policy risk to the AI trade you may hold through ETFs and single stocks.",
+   "watch": "Senate action, and whether the bill carries exceptions for allied countries.",
+   "q": {
+    "q": "Does a unanimous House vote make the export rules law?",
+    "a": "No. Both chambers must pass it and the President must sign. Treat it as a risk rising, not an event that has happened."
+   },
+   "src": [
+    {
+     "name": "New York Times (cited in Lesson 1; article link not kept)",
+     "url": "https://www.nytimes.com/",
+     "date": "Dec 21, 2026"
+    }
+   ]
+  },
+  {
+   "tag": "Private markets",
+   "title": "Private credit funds limit withdrawals",
+   "what": "Morgan Stanley's North Haven Private Income fund ($6bn) limited redemptions for a fourth quarter: holders asked to withdraw 9.1% of shares. In Australia, Metrics is restricting redemptions until April 2028. BlackRock's flagship private credit fund saw fewer requests (Dec 16).",
+   "why": "These funds lend to mid-sized companies and hold illiquid loans, but promise periodic withdrawals. When too many ask at once, the fund pays only up to its cap. That is a liquidity mismatch, and it means money you thought was available can be stuck for years.",
+   "watch": "Whether requests keep rising, and whether other funds start gating.",
+   "q": {
+    "q": "Why can a private credit fund say no to your withdrawal?",
+    "a": "Its loans cannot be sold quickly, so it caps payouts (a gate) to protect remaining investors from forced sales."
+   },
+   "src": [
+    {
+     "name": "Citywire (cited in Lesson 1; article link not kept)",
+     "url": "https://citywire.com/",
+     "date": "Dec 2026"
+    },
+    {
+     "name": "Reuters (cited in Lesson 1; article link not kept)",
+     "url": "https://www.reuters.com/",
+     "date": "Dec 16, 2026"
+    }
+   ]
+  }
+ ]
+}
