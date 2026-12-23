@@ -20,7 +20,8 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-top:1px soli
 const FEED="https://itwpdhbtklqgcmlzpphe.supabase.co/functions/v1/desk-feed";
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pc=v=>v==null?'<span class="na">n/a</span>':`<span class="${v>=0?"up":"dn"}">${v>0?"+":""}${(+v).toFixed(2)}%</span>`;
-const tape=(t,d)=>sec(t,d,d&&d.items&&d.items.length?`<table>${d.items.map(i=>`<tr><td>${esc(i.name||i.symbol)}</td><td>${esc(i.price)}</td><td>${pc(i.chg_pct)}</td></tr>`).join("")}</table>`:null,d&&d.asof);
+const norm=d=>{if(!d)return d;if(d.items)return d;if(!d.groups)return d;const items=[];for(const g of Object.values(d.groups)){const live=(g.rows||[]).some(r=>+r.chg!==0);for(const r of g.rows||[])items.push({symbol:r.symbol,price:r.price,chg_pct:live?r.chg:null})}return{items,asof:d.as_of}};
+const tape=(t,d0)=>{const d=norm(d0);return sec(t,d,d&&d.items&&d.items.length?`<table>${d.items.map(i=>`<tr><td>${esc(i.name||i.symbol)}</td><td>${esc(i.price)}</td><td>${pc(i.chg_pct)}</td></tr>`).join("")}</table>`:null,d&&d.asof)};
 function sec(title,d,body,asof){return`<section><h2>${esc(title)}</h2>${body??'<span class="na">not available (not published yet)</span>'}${asof?`<div class="n">as of ${esc(asof)}</div>`:""}</section>`}
 const views=[
  d=>tape("Indices",d.desk_markets),d=>tape("Rates & FX",d.desk_rates_fx),d=>tape("Commodities",d.desk_commodities),
