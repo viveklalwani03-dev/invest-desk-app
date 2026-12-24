@@ -1,6 +1,42 @@
 {
- "asof": "Dec 22, 2026",
+ "asof": "Dec 22-24, 2026",
  "stories": [
+  {
+   "tag": "LinkedIn",
+   "title": "An economist expects the Fed to keep hiking in 2027",
+   "what": "In a LinkedIn post on Dec 23, Tuan Nguyen, an economist at RSM US, wrote that November data showed US consumers still spending, incomes still growing, and lower energy prices easing budgets. He put core inflation at 3.4% from a year ago and said his team expects Fed rate hikes in January and March. This is one forecaster's view, read from his post; I did not check the figures against the official release.",
+   "why": "A strong consumer lets the Fed raise rates without breaking the economy, which is bad news for bonds and for richly valued growth stocks. Service prices are the sticky part: energy relief can reverse fast, but service inflation decides how far the Fed goes.",
+   "watch": "January Fed decision, the next core PCE release, and whether service prices start to cool.",
+   "q": {
+    "q": "Why would falling gas prices not be enough for the Fed to stop hiking?",
+    "a": "Energy swings both ways quickly. The Fed watches core and service prices, which move slowly and reflect wages, so it wants those to cool before it stops."
+   },
+   "src": [
+    {
+     "name": "LinkedIn post by Tuan Nguyen (RSM US), read from Vivek's feed",
+     "url": "https://www.linkedin.com/feed/",
+     "date": "Dec 23, 2026"
+    }
+   ]
+  },
+  {
+   "tag": "LinkedIn",
+   "title": "China is buying US stocks again but selling Treasuries",
+   "what": "A Dec 24 LinkedIn post from the page Global Markets Investor said mainland Chinese investors bought a net $12 billion of US stocks in the first 10 months of 2026, the first yearly inflow since 2022, while China's reported Treasury holdings fell $126 billion to $559 billion, the lowest since 2008. It added that foreign buying of US assets slowed near year-end on doubts about AI spending. These numbers are the post's, from US flow data it did not link; I did not verify them.",
+   "why": "Foreign money is a big buyer of US markets. If big holders shift from Treasuries to stocks, bond yields can stay higher, and a slowdown in foreign buying of AI-heavy US stocks is one more risk to that trade.",
+   "watch": "The next US Treasury capital-flow (TIC) report and whether foreign stock buying keeps slowing.",
+   "q": {
+    "q": "Why can a foreign holder selling Treasuries push US yields up?",
+    "a": "Fewer buyers for the same bonds means lower prices, and bond prices and yields move in opposite directions."
+   },
+   "src": [
+    {
+     "name": "LinkedIn post by Global Markets Investor, read from Vivek's feed",
+     "url": "https://www.linkedin.com/feed/",
+     "date": "Dec 24, 2026"
+    }
+   ]
+  },
   {
    "tag": "Chips",
    "title": "Broadcom jumped on earnings. Was buying before it smart?",
