@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 // Public, read-only feed for the Invest Desk web app. GET only, desk_* rows only, never writes.
 // Paper-trading and market data only: real holdings are never published to widget_feed.
-const KEYS = ["desk_markets", "desk_rates_fx", "desk_commodities", "desk_paper", "desk_brief", "desk_alerts", "desk_learn"];
+const KEYS = ["desk_markets", "desk_tape", "desk_rates_fx", "desk_commodities", "desk_paper", "desk_brief", "desk_alerts", "desk_learn", "desk_headlines"];
 const BASE = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const H = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" };

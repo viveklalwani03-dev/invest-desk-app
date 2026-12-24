@@ -1,41 +1,154 @@
-// Invest Desk: a portfolio manager's morning screen. Paper and teaching only, not advice. All state stays on this phone.
-const FEED = "https://itwpdhbtklqgcmlzpphe.supabase.co/functions/v1/desk-feed";
+// Invest Desk 2.0: a portfolio manager's phone desk. Paper simulation and teaching only, not advice.
+// Everything personal (read, saved, settings) stays on this phone in localStorage. The feed is public, read-only, desk_* rows.
+const FEED = "https://itwpdhbtklqgcmlzpphe.supabase.co/functions/v1/desk-feed", VERSION = "2.0 · Dec 24, 2026", TZ = "America/Toronto";
 const $ = (s, r = document) => r.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("desk." + k)) ?? d } catch { return d } }, set(k, v) { localStorage.setItem("desk." + k, JSON.stringify(v)) } };
-const pc = v => v == null ? '<span class="na">n/a</span>' : `<span class="${v >= 0 ? "up" : "dn"}">${v > 0 ? "+" : ""}${(+v).toFixed(1)}%</span>`;
-const money = v => v == null ? '<span class="na">n/a</span>' : "$" + Math.round(+v).toLocaleString();
-const when = at => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const NA = '<span class="na">not available yet</span>';
-const card = (title, body, foot) => `<section class="card">${title ? `<h3>${title}</h3>` : ""}${body}${foot ? `<div class="n">${foot}</div>` : ""}</section>`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("desk." + k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem("desk." + k, JSON.stringify(v)) } catch { } } };
+const num = v => v != null && v !== "" && isFinite(v);
+const pc = (v, dp = 1) => !num(v) ? '<span class="na">n/a</span>' : `<span class="${v > 0 ? "up" : v < 0 ? "dn" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(dp)}%</span>`;
+const pp = v => !num(v) ? '<span class="na">n/a</span>' : `<span class="${v > 0 ? "up" : v < 0 ? "dn" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} pts</span>`;
+const money = (v, dp = 0) => !num(v) ? '<span class="na">n/a</span>' : (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+const fx = (v, dp = 2) => !num(v) ? "n/a" : (+v).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+const when = at => { const d = new Date(at); return isNaN(d) ? "" : d.toLocaleString("en-CA", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) };
+const day = at => { const s = String(at ?? ""), d = new Date(s.length === 10 ? s + "T12:00:00" : s.replace(" ", "T")); /* Safari rejects "YYYY-MM-DD HH:MM" */ return isNaN(d) ? esc(at) : d.toLocaleDateString("en-CA", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }) };
+const ago = at => { const s = (Date.now() - new Date(at)) / 1000; if (!isFinite(s)) return ""; if (s < 0) return when(at); if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + "m ago"; if (s < 86400) return Math.round(s / 3600) + "h ago"; return Math.round(s / 86400) + "d ago" };
+const NA = '<span class="na">Not available yet.</span>';
+const card = (title, body, foot, cls = "") => `<section class="card ${cls}">${title ? `<h3>${title}</h3>` : ""}${body}${foot ? `<p class="n">${foot}</p>` : ""}</section>`;
+const sec = (t, right = "") => `<h2 class="sec"><span>${t}</span><span class="n">${right}</span></h2>`;
 
-// ---- tappable glossary: every known term in a text opens an explanation ----
+// ---- glossary: known terms become tappable explanations ----
 const GL = {}; GLOSSARY.forEach(g => [g.k, ...(g.a || [])].forEach(n => GL[n.toLowerCase()] = g));
 const RX = new RegExp("(?<![\\w])(" + Object.keys(GL).sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![\\w])", "gi");
-const x = t => esc(t).replace(RX, m => `<span class="t" data-k="${esc(m.toLowerCase())}">${m}</span>`);
-function sheet(html) { $("#sheet").innerHTML = `<div class="card">${html}<button class="btn" data-close>Close</button></div>`; $("#sheet").hidden = false }
-document.addEventListener("click", e => {
-  const t = e.target.closest(".t"), c = e.target.closest("[data-close]");
-  if (t) { const g = GL[t.dataset.k]; if (g) sheet(`<h3>${esc(g.k)}</h3><p>${esc(g.p)}</p><p class="why"><b>Why it matters:</b> ${esc(g.w)}</p>${g.l ? `<p class="n">CFA Level III link: ${esc(g.l)}</p>` : ""}`) }
-  else if (c || e.target.id === "sheet") $("#sheet").hidden = true;
-});
+const x = t => esc(t).replace(RX, m => `<span class="t" role="button" tabindex="0" data-k="${esc(m.toLowerCase())}">${m}</span>`);
+let lastFocus = null;
+function sheet(html) { lastFocus = document.activeElement; const s = $("#sheet"); s.innerHTML = `<div class="card">${html}<button class="btn" style="width:100%;margin-top:12px" data-close>Close</button></div>`; s.hidden = false; s.querySelector("[data-close]").focus() }
+const closeSheet = () => { $("#sheet").hidden = true; lastFocus && lastFocus.focus && lastFocus.focus() };
 
-// ---- data: cloud feed (every 5 min) + explained stories (daily) ----
-let FEEDDATA = null;
-async function loadFeed() { try { const r = await fetch(FEED); if (!r.ok) throw 0; FEEDDATA = await r.json(); $("#stamp").textContent = "updated " + new Date(FEEDDATA.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } catch { $("#stamp").textContent = FEEDDATA ? "feed stale" : "offline" } if (view !== "lab") render() }
-const normTape = d => { if (!d) return null; if (d.items) return d.items; if (!d.groups) return null; const o = []; for (const g of Object.values(d.groups)) { for (const r of g.rows || []) o.push({ symbol: r.symbol, price: r.price, chg_pct: +r.chg === 0 ? null : r.chg }) } return o }; // cloud rows carry 0.00 when the change is unknown
-const tapeAll = () => [...(normTape(FEEDDATA?.desk_markets) || []), ...(normTape(FEEDDATA?.desk_rates_fx) || []), ...(normTape(FEEDDATA?.desk_commodities) || [])];
+// ---- data: cached feed (opens instantly, works offline) + daily explained stories ----
+let FEEDDATA = store.get("feed", null), FROM_CACHE = !!FEEDDATA, FETCHED = store.get("fetched", 0), LOADING = false;
 let ST = STORIES, AS = ASOF;
-fetch("stories.json?" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => { if (j.stories && j.stories.length) { ST = j.stories; AS = j.asof; if (view !== "lab") render() } }).catch(() => { });
-const wire = () => { const seen = new Set(); return (FEEDDATA?.desk_headlines?.items || []).filter(i => /^https:\/\//.test(i.u) && !seen.has(i.t) && seen.add(i.t)) };
+async function loadFeed(manual) {
+  if (LOADING) return; LOADING = true; stamp("refreshing");
+  try {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(FEED, { signal: ctl.signal, cache: "no-store" }); clearTimeout(to);
+    if (!r.ok) throw new Error(r.status);
+    FEEDDATA = await r.json(); FROM_CACHE = false; FETCHED = Date.now(); store.set("feed", FEEDDATA); store.set("fetched", FETCHED);
+  } catch { FROM_CACHE = !!FEEDDATA; if (manual) toast(FEEDDATA ? "Offline: showing saved data" : "Can't reach the feed. Check your connection.") }
+  LOADING = false; stamp(); render(true);
+}
+function loadStories() { return fetch("stories.json?" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => { if (j.stories?.length) { ST = j.stories; AS = j.asof; store.set("stories", j); render(true) } }).catch(() => { const j = store.get("stories"); if (j?.stories?.length) { ST = j.stories; AS = j.asof } }) }
+function stamp(s) {
+  const dot = $("#sdot"), el = $("#stamp"); if (!el) return;
+  if (s) { el.textContent = s; return }
+  const age = FETCHED ? (Date.now() - FETCHED) / 60000 : Infinity;
+  dot.className = "dot " + (!FEEDDATA ? "bad" : FROM_CACHE || age > 30 ? "warn" : "ok");
+  el.textContent = !FEEDDATA ? "offline" : FROM_CACHE ? "saved " + ago(FETCHED) : ago(FETCHED);
+}
+let toastT; function toast(t) { let el = $("#toast"); if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));background:var(--t);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:13px;z-index:20;max-width:90vw"; document.body.append(el) } el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600) }
 
-// ---- themes: every wire headline is sorted and explained at theme level (rules, no AI) ----
+// ---- derived data ----
+const D = () => FEEDDATA || {};
+const BOOKN = { A_fundamental: "A · Fundamental", B_active: "B · Active swing", C_options: "C · Options", BENCH_spy: "SPY benchmark" };
+const BOOKD = { A_fundamental: "Top-ranked quality and value stocks, held for months.", B_active: "Short-term pullback trades with a stop and a target.", C_options: "Defined-risk option strategies.", BENCH_spy: "Buy-and-hold S&P 500 to judge the others." };
+const bookName = n => BOOKN[n] || n, isBench = n => /BENCH/.test(n);
+const books = () => [...(D().desk_paper?.books || [])].sort((a, b) => isBench(a.name) - isBench(b.name) || a.name.localeCompare(b.name)), positions = () => D().desk_paper?.positions || [];
+const bench = () => books().find(b => isBench(b.name));
+const curve = n => D().desk_paper?.curve?.[n] || [];
+const startEq = n => curve(n)[0]?.[1] || 25000;
+const NM = { "^STOXX50E": "Euro Stoxx 50", "^FTSE": "FTSE 100", "^N225": "Nikkei 225", "^GDAXI": "DAX", "^HSI": "Hang Seng", "^GSPTSE": "TSX", "CAD=X": "USD/CAD", "BTC-USD": "Bitcoin" };
+const YLD = /^\^(IRX|FVX|TNX|TYX)$/; // Treasury yields: show the level in % and the move in basis points, not a % of a %
+const isY = i => YLD.test(i.symbol), nameOf = i => (i.name && i.name !== i.symbol ? i.name : NM[i.symbol] || i.symbol);
+const chg = i => isY(i) ? (!num(i.chg_pct) ? '<span class="na">n/a</span>' : (() => { const bp = i.price * i.chg_pct / (100 + i.chg_pct) * 100; return `<span class="${bp > .05 ? "dn" : bp < -.05 ? "up" : ""}">${bp > 0 ? "+" : bp < 0 ? "−" : ""}${Math.abs(bp).toFixed(1)} bp</span>` })()) : pc(i.chg_pct, 2);
+const lvl = i => isY(i) ? fx(i.price) + "%" : fx(i.price, i.price > 999 ? 0 : 2);
+const tidy = t => String(t || "").replace(/\b(A_fundamental|B_active|C_options|BENCH_spy)\b/g, m => "Book " + bookName(m));
+const normTape = d => { if (!d) return []; if (d.items) return d.items; const o = []; for (const g of Object.values(d.groups || {})) for (const r of g.rows || []) o.push({ symbol: r.symbol, price: r.price, chg_pct: +r.chg === 0 ? null : r.chg }); return o };
+const tape = () => normTape(D().desk_tape || D().desk_markets), rates = () => normTape(D().desk_rates_fx), comm = () => normTape(D().desk_commodities);
+const wire = () => { const seen = new Set(); return (D().desk_headlines?.items || []).filter(i => /^https:\/\//.test(i.u) && i.t && !seen.has(i.t) && seen.add(i.t)) };
+
+// which held companies a text names (ticker in capitals, or a company name)
+const ALIAS = { SMCI: "Super Micro|Supermicro", SNDK: "SanDisk|Sandisk", VRT: "Vertiv", MU: "Micron", RDDT: "Reddit", NU: "Nubank|Nu Holdings", B: "Barrick", FIX: "Comfort Systems", LLY: "Eli Lilly|Lilly", NVDA: "Nvidia|NVIDIA", AVGO: "Broadcom" };
+let HOLDRX = null, HOLDKEY = "";
+function holdMatchers() {
+  const ps = positions().filter(p => p.symbol !== "SPY"), key = ps.map(p => p.symbol).join();
+  if (key === HOLDKEY) return HOLDRX; HOLDKEY = key;
+  HOLDRX = ps.map(p => { const parts = [p.symbol.length >= 2 ? "\\$?" + p.symbol : null, ALIAS[p.symbol]].filter(Boolean); return parts.length ? { sym: p.symbol, rx: new RegExp("(?<![\\w])(" + parts.join("|") + ")(?![\\w])") } : null }).filter(Boolean);
+  return HOLDRX;
+}
+const namesHeld = text => [...new Set(holdMatchers().filter(m => m.rx.test(text || "")).map(m => m.sym))];
+const whoHolds = sym => [...new Set(positions().filter(p => p.symbol === sym).map(p => bookName(p.book).split(" · ")[0]))];
+const heldNote = syms => syms.length ? `Names ${syms.map(s => `<b>${esc(s)}</b>`).join(", ")}, held in Book ${[...new Set(syms.flatMap(whoHolds))].join(" & ")}.` : "";
+
+// ---- risk engine: the same rules the desk would apply, shown as flags ----
+const LIMITS = { single: 15, loss: -5, stopNear: 5, ddBook: -10, earnDays: 7 };
+function flagsFor(bookN) {
+  const out = [], b = books().find(k => k.name === bookN); if (!b || isBench(bookN)) return out;
+  const eq = b.equity || 0, today = new Date(new Date().toLocaleString("en-US", { timeZone: TZ }));
+  if (num(b.drawdown_pct) && b.drawdown_pct <= LIMITS.ddBook) out.push({ sev: "hi", sym: "", t: `Book drawdown ${b.drawdown_pct.toFixed(1)}% breaches the ${LIMITS.ddBook}% limit: cut risk before adding.` });
+  for (const h of positions().filter(p => p.book === bookN)) {
+    const w = eq && h.value ? h.value / eq * 100 : null;
+    if (h.symbol !== "SPY" && w > LIMITS.single) out.push({ sev: "hi", sym: h.symbol, t: `${h.symbol} is ${w.toFixed(0)}% of the book, above the ${LIMITS.single}% single-stock limit. Trim to size.` });
+    if (num(h.pl_pct) && h.pl_pct <= LIMITS.loss) out.push({ sev: "md", sym: h.symbol, t: `${h.symbol} is ${Math.abs(h.pl_pct).toFixed(1)}% below cost. Re-check the reason it was bought.` });
+    if (h.stop && h.last) { const d = (h.last / h.stop - 1) * 100; if (d < LIMITS.stopNear) out.push({ sev: d < 2 ? "hi" : "md", sym: h.symbol, t: `${h.symbol} is ${d.toFixed(1)}% above its stop (${fx(h.stop)}). A small drop exits the trade.` }) }
+  }
+  for (const e of D().desk_paper?.earnings || []) {
+    if (!positions().some(p => p.book === bookN && p.symbol === e.symbol)) continue;
+    const dd = Math.round((new Date(e.date + "T12:00:00") - today) / 864e5);
+    if (dd >= 0 && dd <= LIMITS.earnDays) out.push({ sev: "md", sym: e.symbol, t: `${e.symbol} reports earnings ${dd === 0 ? "today" : "in " + dd + " day" + (dd > 1 ? "s" : "")} (${day(e.date)}). Expect a big move either way; decide sizing before, not after.` });
+  }
+  return out;
+}
+const allFlags = () => books().filter(b => !isBench(b.name)).flatMap(b => flagsFor(b.name).map(f => ({ ...f, book: b.name })));
+const flagHtml = fs => fs.map(f => `<div class="flag"><b class="sev ${f.sev}">${f.sev === "hi" ? "ACT" : f.sev === "md" ? "REVIEW" : "NOTE"}</b><div>${esc(f.t)}${f.book ? `<div class="n">${esc(bookName(f.book))}</div>` : ""}</div></div>`).join("");
+
+// ---- market clock (Toronto / NYSE hours; holidays come from the data date) ----
+function session() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const m = +p.hour * 60 + +p.minute, wk = /Sat|Sun/.test(p.weekday);
+  if (wk) return { k: "closed", n: "Weekend recap" };
+  if (m < 570) return { k: "pre", n: "Pre-market brief" };
+  if (m < 960) return { k: "open", n: "Market open · figures are last close" };
+  return { k: "post", n: "End-of-day recap" };
+}
+
+// ---- tiny SVG line chart: cumulative % from the first point ----
+function lineChart(series, h = 150) {
+  series = series.filter(s => s.pts.length > 1); if (!series.length) return `<p class="n">The chart appears after two trading days of history.</p>`;
+  const W = 340, H = h, L = 38, R = 8, T = 10, B = 20;
+  const norm = series.map(s => ({ ...s, v: s.pts.map(p => (p[1] / s.pts[0][1] - 1) * 100) }));
+  const all = norm.flatMap(s => s.v).concat(0); let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < .5) { hi += .25; lo -= .25 }
+  const n = Math.max(...norm.map(s => s.v.length)), X = i => L + (W - L - R) * i / Math.max(n - 1, 1), Y = v => T + (H - T - B) * (hi - v) / (hi - lo);
+  const lab = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%", dates = series[0].pts;
+  const paths = norm.map(s => `<path d="${s.v.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join(" ")}" fill="none" style="stroke:${s.c}" stroke-width="${s.w || 2.2}" ${s.dash ? 'stroke-dasharray="4 3"' : ""} stroke-linejoin="round"/>`).join("");
+  const last = norm.map(s => `<circle cx="${X(s.v.length - 1)}" cy="${Y(s.v.at(-1))}" r="3" style="fill:${s.c}"/>`).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(norm.map(s => s.n + " " + lab(s.v.at(-1))).join(", "))}">
+    <line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--l)" stroke-dasharray="3 3"/>
+    <text x="4" y="${Y(hi) + 4}" font-size="10" style="fill:var(--m)">${lab(hi)}</text><text x="4" y="${Y(lo) + 4}" font-size="10" style="fill:var(--m)">${lab(lo)}</text>
+    <text x="${L}" y="${H - 5}" font-size="10" style="fill:var(--m)">${esc(day(dates[0][0]))}</text><text x="${W - R}" y="${H - 5}" font-size="10" text-anchor="end" style="fill:var(--m)">${esc(day(dates.at(-1)[0]))}</text>
+    ${paths}${last}</svg><div class="legend">${norm.map(s => `<span><i style="background:${s.c}"></i>${esc(s.n)} ${lab(s.v.at(-1))}</span>`).join("")}</div>`;
+}
+const bookVsSpy = n => lineChart([{ n: bookName(n).split(" · ")[0] === "SPY benchmark" ? "SPY" : "Book " + bookName(n).split(" · ")[0], c: "var(--a)", pts: curve(n), w: 2.6 }, ...(isBench(n) ? [] : [{ n: "SPY", c: "var(--m)", pts: curve("BENCH_spy"), dash: 1 }])]);
+
+// ---- stories: read / saved state stays on the phone ----
+const sid = s => (s.title || s.t || "").slice(0, 80);
+let READ = new Set(store.get("read", [])), SAVED = store.get("saved", {}), OPEN = new Set();
+const srcLinks = s => (s.src || []).filter(u => /^https:\/\//.test(u.url)).map(u => `<a class="chip" href="${esc(u.url)}" rel="noopener" target="_blank">${esc(u.name)}${u.date ? ` <span class="n">${esc(u.date.replace(/, \d{4}$/, ""))}</span>` : ""}</a>`).join("");
+function storyCard(s, compact) {
+  const id = sid(s), open = OPEN.has(id), held = namesHeld(`${s.title} ${s.what} ${s.why}`);
+  const first = String(s.what || "").split(/(?<=\.)\s/)[0];
+  return `<article class="card story ${READ.has(id) && !open ? "read" : ""}"><div class="row"><span class="tag">${esc(s.tag)}</span>${held.length ? `&nbsp;<span class="tag own">You hold ${esc(held.join(", "))}</span>` : ""}<span class="sp"></span><span class="n">${(s.src || []).length} source${(s.src || []).length === 1 ? "" : "s"}</span></div>
+    <h3 data-open="${esc(id)}">${esc(s.title)}</h3>${open ? `<h4>What happened</h4><p>${x(s.what)}</p><h4>Why it matters for a portfolio</h4><p>${x(s.why)}</p>${held.length ? `<p class="why">${heldNote(held)}</p>` : ""}<h4>What to watch</h4><p>${x(s.watch)}</p>
+    ${s.q ? `<details><summary>Test yourself</summary><p><b>${esc(s.q.q)}</b></p><p class="why">${x(s.q.a)}</p></details>` : ""}<h4>Sources</h4><div>${srcLinks(s) || '<span class="na">Not listed</span>'}</div>` : `<p class="n">${esc(first)}</p>`}
+    <div class="acts"><button class="btn sm ${open ? "on" : ""}" data-open="${esc(id)}">${open ? "Show less" : "Walk me through it"}</button><button class="btn sm" data-save="${esc(id)}" aria-pressed="${!!SAVED[id]}">${SAVED[id] ? "★ Saved" : "☆ Save"}</button>${compact ? "" : `<button class="btn sm" data-read="${esc(id)}">${READ.has(id) ? "Mark unread" : "Mark read"}</button>`}</div></article>`;
+}
+
+// ---- themes: wire headlines sorted and explained by kind (rules, not AI) ----
 const THEMES = [
-  { n: "Rates & central banks", rx: /\b(fed|fomc|powell|rates?|yields?|treasur\w*|bonds?|inflation|pce|cpi|central banks?|bank of canada|ecb|boj|hikes?|cuts?)\b/i, src: /Federal Reserve|Bank of Canada/,
+  { n: "Rates & central banks", rx: /\b(fed|fomc|powell|rates?|yields?|treasur\w*|bonds?|inflation|pce|cpi|central banks?|bank of canada|ecb|boj|rate (hikes?|cuts?))\b/i, src: /Federal Reserve|Bank of Canada/,
     why: "The price of money. Higher yields lower what future profits are worth today, which hits long-duration growth stocks and existing bonds, and they raise the return on cash.", watch: "US 2-year and 10-year yields, Fed and Bank of Canada decisions, inflation prints versus forecast." },
   { n: "Trade & policy", rx: /\b(tariffs?|trade|china|chinese|exports?|export-control\w*|sanctions?|congress|senate|house|trump|bill|regulat\w*|white house|truce|government|guardrails)\b/i,
     why: "Policy changes who can sell what to whom. Tariffs and export controls move costs, margins and supply chains, and hit sectors unevenly (chips, autos, materials).", watch: "Is it a proposal, one chamber's vote, or law? Only enacted rules change cash flows." },
-  { n: "AI & tech", rx: /\b(ai|nvidia|chips?|semiconductors?|micron|broadcom|amd|openai|altman|data cent(er|re)s?|tech|apple|microsoft|alphabet|google|amazon|meta|tesla)\b/i,
+  { n: "AI & tech", rx: /\b(ai|nvidia|chips?|semiconductors?|micron|broadcom|amd|openai|altman|data cent(er|re)s?|tech|apple|microsoft|alphabet|google|amazon|meta|tesla|spacex)\b/i,
     why: "AI spending is the market's biggest earnings driver and its biggest concentration risk: a handful of mega-caps make up a large share of index returns.", watch: "Hyperscaler capex guidance, chip demand, and whether valuations still assume perfection." },
   { n: "Energy & commodities", rx: /\b(oil|crude|opec|gas|gold|silver|copper|commodit\w*|rare[- ]earths?|lithium|solar|energy|brent|wti)\b/i,
     why: "Commodities feed inflation and margins. Higher oil helps producers and hurts transport and consumers; gold tends to rise when real yields fall or fear rises.", watch: "Oil versus inflation expectations; gold versus real yields." },
@@ -47,198 +160,201 @@ const THEMES = [
     why: "Company news moves single stocks. Judge it against what was expected, not in isolation, and ask whether it changes long-run cash flows.", watch: "Guidance and margins, not just the headline beat or miss." },
   { n: "Markets", rx: /\b(s&p|dow|nasdaq|markets?|rally|sell-?off|wall street|futures|volatility|vix)\b/i,
     why: "The market's overall risk mood. Breadth (how many stocks join a move) and volatility tell you how sturdy a rally is.", watch: "Broad gains or a few leaders? Is the VIX rising with prices?" }];
-const OTHER = { n: "Personal finance & other", why: "Low signal for a portfolio: personal-finance columns, lifestyle and property stories. Skim only.", watch: "" };
+const OTHER = { n: "Personal finance & lifestyle", why: "Low signal for a portfolio: advice columns, lifestyle and property stories. Skim only.", watch: "" };
 const themeOf = i => THEMES.find(t => (t.src && t.src.test(i.s)) || t.rx.test(i.t)) || OTHER;
-const srcs = s => (s.src || []).filter(u => /^https:\/\//.test(u.url)).map(u => `<a href="${esc(u.url)}" rel="noopener" target="_blank">${esc(u.name)}${u.date ? " (" + esc(u.date) + ")" : ""}</a>`).join(" · ");
+let SEEN = store.get("seen", 0);
+const hlRow = i => { const held = namesHeld(i.t), k = "w:" + i.u; return `<div class="row-item"><a href="${esc(i.u)}" rel="noopener" target="_blank">${i.at > SEEN ? '<span class="dot warn" aria-label="new"></span> ' : ""}${esc(i.t)}</a>
+  <div class="row n"><span class="src">${esc(i.s)}</span>&nbsp;${esc(ago(i.at))}${held.length ? `&nbsp;<span class="tag own">${esc(held.join(", "))}</span>` : ""}<span class="sp"></span><button class="btn link" data-wsave="${esc(i.u)}" aria-label="Save headline">${SAVED[k] ? "★" : "☆"}</button></div></div>` };
 
-// ---- BRIEF: the morning note ----
-const BOOKN = { A_fundamental: "A · Fundamental", B_active: "B · Active swing", C_options: "C · Options", BENCH_spy: "SPY benchmark" };
-const bookName = n => BOOKN[n] || n;
-function vBrief() {
-  const d = FEEDDATA || {}, b = d.desk_brief, p = d.desk_paper, a = d.desk_alerts;
-  const books = p?.books || [], bench = books.find(k => /BENCH/.test(k.name)), A = books.find(k => k.name === "A_fundamental");
+// ======================= TODAY =======================
+function vToday() {
+  const d = D(), b = d.desk_brief, p = d.desk_paper, ss = session();
+  if (!p) return card("", `<p>Connecting to the desk…</p>${FEEDDATA ? "" : '<p class="n">If this persists, check your connection and tap refresh.</p>'}`);
+  const A = books().find(k => k.name === "A_fundamental"), sp = bench(), flags = allFlags(), act = flags.filter(f => f.sev !== "lo");
   const reg = b?.regime || "n/a", rc = /on|bull|up/i.test(reg) ? "up" : /off|bear|down/i.test(reg) ? "dn" : "mid";
-  const tiles = tapeAll().slice(0, 12).map(i => `<div><span class="n">${x(i.name || i.symbol)}</span><b>${esc(i.price)}</b>${pc(i.chg_pct)}</div>`).join("");
-  const kpi = A ? `<div class="kpi"><div>Book A today<b>${pc(A.day_pct)}</b></div><div>SPY today<b>${pc(bench?.day_pct ?? p.benchmark_day_pct)}</b></div><div>Book A since start<b>${pc(A.total_pct)}</b></div><div>vs SPY<b>${bench ? pc(A.total_pct - bench.total_pct) : NA}</b></div><div>Max drawdown<b>${pc(A.drawdown_pct)}</b></div></div>` : NA;
-  return `<section class="card hero"><div class="n">${new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · Toronto</div>
-    <h2>Market regime: <span class="pill ${rc}">${x(reg)}</span></h2><p>${esc(b?.why || "")}</p>${kpi}<div class="n">Paper money, simulated. ${esc(p?.asof || "")}</div></section>` +
-    card("Tape", tiles ? `<div class="tiles">${tiles}</div>` : NA, "Last daily close (delayed). Tap a name to learn it.") +
-    card("Today's stories", ST.slice(0, 4).map(s => `<p class="li" data-v="news"><span class="tag">${esc(s.tag)}</span> ${esc(s.title)}</p>`).join("") + `<button class="btn sm" data-v="news">All news, explained</button>`, `Explained as of ${esc(AS)}`) +
-    card("What I'm watching", `<ul>${ST.slice(0, 5).map(s => `<li>${x(s.watch)}</li>`).join("")}</ul>`) +
-    card("Calendar & alerts", a?.items?.length ? `<table>${a.items.map(i => `<tr><td>${i.level === "high" ? "⚑ " : ""}${esc(i.title)}</td><td class="n">${esc(when(i.ts))}</td></tr>`).join("")}</table>` : NA, a?.asof) +
-    card("On the bench (screen leaders, not owned)", b?.top_ideas?.length ? b.top_ideas.map(s => `<span class="chip">${esc(s)}</span>`).join("") : NA, "Top of the desk's quality/value screen. Research only, not advice.");
+  const headline = act.length ? `${act.length} item${act.length > 1 ? "s" : ""} to review` : "Nothing needs action today";
+  const hero = `<section class="card hero ${act.length ? "" : "calm"}"><div class="eyebrow">${esc(ss.n)} · ${esc(new Date().toLocaleDateString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" }))}</div>
+    <h2>${headline}</h2>${act.length ? flagHtml(act.slice(0, 4)) + (act.length > 4 ? `<button class="btn link" data-v="book">See all ${act.length} in Portfolio</button>` : "")
+      : `<p>No position breaks a risk limit, no holding reports earnings within ${LIMITS.earnDays} days, and no stop is close. The items below are context.</p>`}
+    <p class="n">Market regime <span class="pill ${rc}">${x(reg)}</span> ${esc(b?.why || "")}</p></section>`;
+  const perf = A ? card("Book A vs the S&P 500", `<div class="kpi"><div>Today<b>${pc(A.day_pct, 2)}</b></div><div>SPY today<b>${pc(sp?.day_pct ?? p.benchmark_day_pct, 2)}</b></div><div>Since start<b>${pc(A.total_pct, 2)}</b></div><div>vs SPY<b>${sp ? pp(A.total_pct - sp.total_pct) : NA}</b></div></div>${bookVsSpy("A_fundamental")}`,
+    `Paper money (simulated). Closes as of ${esc(p.asof || "")}. Max drawdown ${A.drawdown_pct?.toFixed(2) ?? "n/a"}%.`) : "";
+  // what matters to your books: explained stories first, then wire headlines that name a holding
+  const rel = [...ST.map(s => ({ s, held: namesHeld(`${s.title} ${s.what} ${s.why}`) })).filter(r => r.held.length).map(r => `<div class="row-item"><span class="tag">${esc(r.s.tag)}</span> <a href="#" data-goto="${esc(sid(r.s))}">${esc(r.s.title)}</a><div class="n">${heldNote(r.held)}</div></div>`),
+    ...wire().filter(i => namesHeld(i.t).length).slice(0, 4).map(i => `<div class="row-item"><a href="${esc(i.u)}" rel="noopener" target="_blank">${esc(i.t)}</a><div class="n"><span class="src">${esc(i.s)}</span> ${esc(ago(i.at))} · ${heldNote(namesHeld(i.t))}</div></div>`)].slice(0, 6);
+  const tiles = [...tape(), ...rates(), ...comm()].slice(0, 15).map(i => `<div class="${(isY(i) ? -1 : 1) * i.chg_pct > 0 ? "u" : (isY(i) ? -1 : 1) * i.chg_pct < 0 ? "d" : ""}"><span class="n">${x(nameOf(i))}</span><b>${esc(lvl(i))}</b>${chg(i)}</div>`).join("");
+  const earn = (p.earnings || []).slice(0, 6).map(e => `<tr><td><b>${esc(e.symbol)}</b> <span class="n">${esc(whoHolds(e.symbol).map(z => "Book " + z).join(", "))}</span></td><td>${esc(day(e.date))}</td><td class="r n">EPS est. ${esc(fx(e.eps_avg))}</td></tr>`).join("");
+  const alerts = (d.desk_alerts?.items || []).map(i => `<tr><td>${i.level === "high" ? "⚑ " : ""}${esc(tidy(i.title))}</td><td class="r n">${esc(when(i.ts))}</td></tr>`).join("");
+  return hero + perf +
+    sec("Matters to your books", rel.length + " item" + (rel.length === 1 ? "" : "s")) + card("", rel.length ? rel.join("") : `<p>No story or headline today names a company the books hold.</p>`, "Matched on the tickers and company names in the paper books.") +
+    sec("The tape", "last close · delayed") + card("", tiles ? `<div class="tiles">${tiles}</div>` : NA, "Tap a name to learn what it is.") +
+    sec("Today's explained stories", "as of " + esc(AS)) + ST.slice(0, 3).map(s => storyCard(s, true)).join("") + `<button class="btn" style="width:100%" data-v="news">All news, from every source</button>` +
+    sec("Coming up") + card("Earnings for what the books hold", earn ? `<table>${earn}</table>` : `<p class="na">No held company has a confirmed date in the next weeks.</p>`, "Consensus EPS from Yahoo Finance, delayed.") +
+    (alerts ? card("Desk alerts", `<table>${alerts}</table>`) : "") +
+    card("On the bench: screen leaders, not owned", b?.top_ideas?.length ? b.top_ideas.map(s => `<span class="chip">${esc(s)}</span>`).join("") : NA, "Top of the desk's quality and value screen. Research only, not advice.") + foot();
 }
 
-// ---- NEWS: explained stories + every headline from every source, sorted and explained by theme ----
-let TAG = "All";
+// ======================= NEWS =======================
+let NEWSV = store.get("newsv", "explained"), TAG = "All", Q = "";
 function vNews() {
   const w = wire(), bySrc = {}; w.forEach(i => (bySrc[i.s] ||= []).push(i));
-  const li = ST.filter(s => s.tag === "LinkedIn").length;
-  const cov = Object.entries(bySrc).map(([s, it]) => `<span class="chip">${esc(s)} <b>${it.length}</b></span>`).join("") + `<span class="chip">LinkedIn <b>${li}</b></span><span class="chip na">Reuters: blocked</span>`;
-  const tags = ["All", ...new Set(ST.map(s => s.tag))], shown = ST.filter(s => TAG === "All" || s.tag === TAG);
-  const stories = shown.map(s => `<article class="card"><span class="tag">${esc(s.tag)}</span><h3>${esc(s.title)}</h3>
-    <h4>What happened</h4><p>${x(s.what)}</p><h4>Why it matters for a portfolio</h4><p>${x(s.why)}</p><h4>What to watch</h4><p>${x(s.watch)}</p>
-    <details><summary>Test yourself</summary><p><b>${esc(s.q.q)}</b></p><p class="why">${x(s.q.a)}</p></details>${s.src ? `<p class="n">Sources: ${srcs(s)}</p>` : ""}</article>`).join("");
-  const groups = new Map(); w.forEach(i => { const t = themeOf(i); if (!groups.has(t)) groups.set(t, []); groups.get(t).push(i) });
-  const order = [...THEMES, OTHER].filter(t => groups.has(t));
-  const row = i => `<p class="hl"><a href="${esc(i.u)}" rel="noopener" target="_blank">${esc(i.t)}</a><br><span class="src">${esc(i.s)}</span> <span class="n">${when(i.at)}</span></p>`;
-  const themed = order.map(t => { const it = groups.get(t); return `<section class="card"><h3>${esc(t.n)} <span class="n">${it.length}</span></h3><p class="why"><b>Why it matters:</b> ${x(t.why)}${t.watch ? `<br><b>Watch:</b> ${x(t.watch)}` : ""}</p>${it.slice(0, 5).map(row).join("")}${it.length > 5 ? `<details><summary>${it.length - 5} more</summary>${it.slice(5).map(row).join("")}</details>` : ""}</section>` }).join("");
-  return card("Coverage", `<div class="strip">${cov}</div>`, "Headlines refresh every 30 minutes. Explained stories are written each weekday morning from these sources plus LinkedIn. Some links are paywalled.") +
-    `<h2 class="sec">Explained <span class="n">as of ${esc(AS)}</span></h2><div class="strip">${tags.map(t => `<button class="btn sm ${t === TAG ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>${stories}` +
-    `<h2 class="sec">The wire, sorted by theme <span class="n">${w.length} headlines</span></h2>${themed || card("", NA)}` +
-    `<p class="n">Theme notes explain why that kind of news matters; individual wire headlines are not read in full. Not advice.</p>`;
+  const li = ST.filter(s => s.tag === "LinkedIn").length, q = Q.toLowerCase(), hit = t => !q || String(t).toLowerCase().includes(q);
+  const cov = Object.entries(bySrc).sort((a, b) => b[1].length - a[1].length).map(([s, it]) => `<span class="chip">${esc(s)} <b>${it.length}</b> <span class="n">${esc(ago(Math.max(...it.map(i => i.at))))}</span></span>`).join("") + `<span class="chip">LinkedIn <b>${li}</b></span><span class="chip na">Reuters: no public feed</span>`;
+  const seg = `<div class="strip" role="tablist">${[["explained", "Explained"], ["wire", `Wire · ${w.length}`], ["saved", `Saved · ${Object.keys(SAVED).length}`]].map(([k, n]) => `<button class="btn sm ${k === NEWSV ? "on" : ""}" role="tab" aria-selected="${k === NEWSV}" data-newsv="${k}">${n}</button>`).join("")}</div>
+    <input class="search" type="search" placeholder="Search news, tickers, topics" value="${esc(Q)}" data-q aria-label="Search news">`;
+  let body = "";
+  if (NEWSV === "explained") {
+    const tags = ["All", ...new Set(ST.map(s => s.tag))], shown = ST.filter(s => (TAG === "All" || s.tag === TAG) && hit(s.title + s.what + s.why + s.tag)), unread = ST.filter(s => !READ.has(sid(s))).length;
+    body = sec("Explained by the desk", `as of ${esc(AS)} · ${unread} unread`) + `<div class="strip">${tags.map(t => `<button class="btn sm ${t === TAG ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>` +
+      (shown.map(s => storyCard(s)).join("") || card("", `<p class="na">No story matches.</p>`)) + `<p class="n">Written each weekday morning from all the sources below plus LinkedIn. Each story lists every outlet that carried it. Figures quoted from a source are that source's, not verified by the desk.</p>`;
+  } else if (NEWSV === "wire") {
+    const ws = w.filter(i => hit(i.t + " " + i.s)), mine = ws.filter(i => namesHeld(i.t).length), groups = new Map();
+    ws.forEach(i => { const t = themeOf(i); if (!groups.has(t)) groups.set(t, []); groups.get(t).push(i) });
+    body = (mine.length ? card(`Names you hold <span class="n">${mine.length}</span>`, mine.map(hlRow).join("")) : "") +
+      [...THEMES, OTHER].filter(t => groups.has(t)).map(t => { const it = groups.get(t); return `<section class="card"><h3>${esc(t.n)} <span class="n">${it.length}</span></h3><p class="why"><b>Why it matters:</b> ${x(t.why)}${t.watch ? `<br><b>Watch:</b> ${x(t.watch)}` : ""}</p>${it.slice(0, 5).map(hlRow).join("")}${it.length > 5 ? `<details><summary>${it.length - 5} more</summary>${it.slice(5).map(hlRow).join("")}</details>` : ""}</section>` }).join("") +
+      (ws.length ? "" : card("", `<p class="na">No headline matches.</p>`)) + `<p class="n">Sorted by keyword rules; a headline can land under the wrong theme. Headlines are not read in full. Some links are paywalled.</p>`;
+  } else {
+    const items = Object.entries(SAVED).sort((a, b) => b[1].at - a[1].at);
+    body = items.length ? card("Saved", items.map(([k, v]) => `<div class="row-item">${v.u ? `<a href="${esc(v.u)}" rel="noopener" target="_blank">${esc(v.t)}</a>` : `<a href="#" data-goto="${esc(k)}">${esc(v.t)}</a>`}<div class="row n">${esc(v.s || "Explained story")} · saved ${esc(ago(v.at))}<span class="sp"></span><button class="btn link" data-unsave="${esc(k)}">Remove</button></div></div>`).join(""), "Saved on this phone only.") : card("", `<p>Nothing saved yet. Tap ☆ on a story or headline to keep it here.</p>`);
+  }
+  return card("Coverage", `<div class="strip">${cov}</div>`, `Headlines refresh every 30 minutes, ${esc(ago(D().desk_headlines?.updated_at))}.`) + seg + body + foot();
 }
 
-// ---- PORTFOLIO: books vs benchmark, weights, risk flags ----
+// ======================= PORTFOLIO =======================
+let BOOK = store.get("book", "A_fundamental");
 function vBook() {
-  const p = FEEDDATA?.desk_paper; if (!p) return card("Portfolio", NA);
-  const books = p.books || [], bench = books.find(k => /BENCH/.test(k.name)), pos = p.positions || [];
-  const sum = `<table class="tight"><tr class="n"><td>Book</td><td>Equity</td><td>Today</td><td>Total</td><td>vs SPY</td><td>Max DD</td></tr>${books.map(k => `<tr><td>${esc(bookName(k.name))}</td><td>${money(k.equity)}</td><td>${pc(k.day_pct)}</td><td>${pc(k.total_pct)}</td><td>${bench && !/BENCH/.test(k.name) ? pc(k.total_pct - bench.total_pct) : "—"}</td><td>${pc(k.drawdown_pct)}</td></tr>`).join("")}</table>`;
-  const detail = books.filter(k => !/BENCH/.test(k.name)).map(k => {
-    const hs = pos.filter(h => h.book === k.name), inv = hs.reduce((a, h) => a + (h.value || 0), 0), eq = k.equity || 0;
-    if (!hs.length) return card(esc(bookName(k.name)), `<p>All cash: ${money(eq)}. No open positions.</p>`);
-    const wt = h => eq ? h.value / eq * 100 : null, big = hs.filter(h => h.symbol !== "SPY").sort((a, b) => b.value - a.value)[0];
-    const flags = [];
-    hs.forEach(h => { const w = wt(h);
-      if (h.symbol !== "SPY" && w > 15) flags.push(`${esc(h.symbol)} is ${w.toFixed(0)}% of the book: above a 15% single-name limit.`);
-      if (h.pl_pct != null && h.pl_pct <= -5) flags.push(`${esc(h.symbol)} is ${h.pl_pct.toFixed(1)}% below cost: re-check the thesis.`);
-      if (h.stop && h.last) flags.push(`${esc(h.symbol)} is ${((h.last / h.stop - 1) * 100).toFixed(1)}% above its stop (${(+h.stop).toFixed(2)}).`) });
-    return card(esc(bookName(k.name)),
-      `<div class="kpi"><div>Invested<b>${eq ? (inv / eq * 100).toFixed(0) + "%" : "n/a"}</b></div><div>Cash<b>${money(eq - inv)}</b></div><div>Names<b>${hs.length}</b></div><div>Largest single stock<b>${big ? esc(big.symbol) + " " + wt(big).toFixed(0) + "%" : "—"}</b></div></div>
-      <table><tr class="n"><td>Holding · why owned</td><td>Weight</td><td>P/L</td></tr>${hs.sort((a, b) => b.value - a.value).map(h => `<tr><td><b>${esc(h.symbol)}</b> <span class="n">${esc(h.qty)} @ ${esc(h.avg_cost)} → ${h.last ?? "n/a"}</span><div class="n">${x(String(h.why || "").replace(/^[^:]+:\s*/, ""))}</div></td><td>${wt(h) == null ? "n/a" : wt(h).toFixed(1) + "%"}</td><td>${pc(h.pl_pct)}</td></tr>`).join("")}</table>
-      ${flags.length ? `<h4>Risk check</h4><ul>${flags.map(f => `<li>${f}</li>`).join("")}</ul>` : `<h4>Risk check</h4><p class="ok">No limit breaches.</p>`}`,
-      `Prices: last daily close ${esc(hs[0]?.date || "")}.`);
-  }).join("");
-  return card("Books vs benchmark", sum, `${esc(p.label || "Paper")} · ${esc(p.asof || "")}`) + detail +
-    `<p class="n">Simulated paper trades, not real money and not advice. Negative results are shown as they are.</p>`;
+  const p = D().desk_paper; if (!p) return card("Portfolio", NA);
+  const bs = books(), sp = bench(); if (!bs.find(k => k.name === BOOK)) BOOK = bs[0]?.name;
+  const k = bs.find(z => z.name === BOOK) || {}, hs = positions().filter(h => h.book === BOOK).sort((a, b) => (b.value || 0) - (a.value || 0));
+  const eq = k.equity || 0, inv = hs.reduce((a, h) => a + (h.value || 0), 0), start = startEq(BOOK);
+  const wt = h => eq && h.value ? h.value / eq * 100 : null;
+  const ex = hs.filter(h => h.symbol !== "SPY" && h.value), exv = ex.reduce((a, h) => a + h.value, 0);
+  const beta = inv ? hs.reduce((a, h) => a + (h.value || 0) * (h.symbol === "SPY" ? 1 : num(h.beta) ? h.beta : 1), 0) / eq : null;
+  const ey = exv ? ex.filter(h => h.fpe > 0).reduce((a, h) => a + h.value / exv / h.fpe, 0) : 0, fpe = ey ? 1 / ey : null;
+  const top5 = eq ? hs.filter(h => h.symbol !== "SPY").slice(0, 5).reduce((a, h) => a + (wt(h) || 0), 0) : null;
+  const seg = `<div class="strip">${bs.map(z => `<button class="btn sm ${z.name === BOOK ? "on" : ""}" data-book="${esc(z.name)}">${esc(bookName(z.name))}</button>`).join("")}</div>`;
+  const sum = `<table class="tight"><tr><th>Book</th><th class="r">Equity</th><th class="r">Today</th><th class="r">Total</th><th class="r">vs SPY</th><th class="r">Max DD</th></tr>${bs.map(z => `<tr><td>${isBench(z.name) ? "SPY" : "Book " + esc(bookName(z.name).split(" · ")[0])}</td><td class="r">${money(z.equity)}</td><td class="r">${pc(z.day_pct, 2)}</td><td class="r">${pc(z.total_pct, 2)}</td><td class="r">${sp && !isBench(z.name) ? pp(z.total_pct - sp.total_pct).replace(" pts", "") : "—"}</td><td class="r">${pc(z.drawdown_pct, 2)}</td></tr>`).join("")}</table>`;
+  const kpi = `<div class="kpi"><div>Equity<b>${money(eq)}</b></div><div>Today<b>${money(k.day_pl)}</b>${pc(k.day_pct, 2)}</div><div>Since start<b>${pc(k.total_pct, 2)}</b></div><div>vs SPY<b>${sp && !isBench(BOOK) ? pp(k.total_pct - sp.total_pct) : "—"}</b></div>
+    <div>Invested<b>${eq ? (inv / eq * 100).toFixed(0) + "%" : "n/a"}</b></div><div>Cash<b>${money(eq - inv)}</b></div><div>Holdings<b>${hs.length}</b></div><div>${x("Beta")} (est.)<b>${num(beta) ? beta.toFixed(2) : "n/a"}</b></div>
+    <div>Fwd ${x("P/E")}<b>${num(fpe) ? fpe.toFixed(1) + "×" : "n/a"}</b></div><div>Top 5 weight<b>${num(top5) ? top5.toFixed(0) + "%" : "n/a"}</b></div><div>${x("Max drawdown")}<b>${pc(k.drawdown_pct, 2)}</b></div></div>`;
+  const flags = flagsFor(BOOK);
+  const hold = hs.length ? hs.map(h => { const w = wt(h), c = num(h.last) ? (h.last - h.avg_cost) * h.qty / start * 100 : null, up = num(h.analyst_target) && num(h.last) ? (h.analyst_target / h.last - 1) * 100 : null, e = (p.earnings || []).find(z => z.symbol === h.symbol);
+    return `<details class="row-item"><summary style="color:var(--t);font-weight:400"><span class="row" style="display:inline-flex;width:calc(100% - 18px)"><b>${esc(h.symbol)}</b>&nbsp;<span class="n" style="max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.name || "")}</span><span class="sp"></span>${pc(h.pl_pct)}</span>
+      <div class="bar" style="width:calc(100% - 18px)" title="weight"><i style="width:${Math.min(w || 0, 100)}%"></i></div><span class="n">${num(w) ? w.toFixed(1) + "% of book" : "weight n/a"} · ${money(h.value)} · contributed ${pp(c)}</span></summary>
+      <table class="tight"><tr><td>Shares · cost → last</td><td class="r">${esc(h.qty)} · ${fx(h.avg_cost)} → ${fx(h.last)}</td></tr>
+      <tr><td>Analyst mean target</td><td class="r">${num(h.analyst_target) ? fx(h.analyst_target) + " (" + pc(up) + ")" : "n/a"}</td></tr>
+      <tr><td>${x("P/E")} trailing · forward</td><td class="r">${num(h.pe) ? h.pe + "×" : "n/a"} · ${num(h.fpe) ? h.fpe + "×" : "n/a"}</td></tr><tr><td>${x("Beta")}</td><td class="r">${num(h.beta) ? h.beta : "n/a"}</td></tr>
+      ${h.stop || h.target ? `<tr><td>Stop · target</td><td class="r">${h.stop ? fx(h.stop) : "—"} · ${h.target ? fx(h.target) : "—"}</td></tr>` : ""}${e ? `<tr><td>Next earnings</td><td class="r">${esc(day(e.date))}</td></tr>` : ""}
+      <tr><td>Opened</td><td class="r">${esc(day(h.opened))}</td></tr></table><p class="why"><b>Why it's owned:</b> ${x(String(h.why || "Not recorded").replace(/^[^:]+:\s*/, ""))}</p></details>` }).join("")
+    : `<p>All cash: ${money(eq)}. No open positions.</p>`;
+  const attr = hs.filter(h => num(h.last)).map(h => ({ s: h.symbol, c: (h.last - h.avg_cost) * h.qty / start * 100 })).sort((a, b) => b.c - a.c);
+  const mx = Math.max(...attr.map(a => Math.abs(a.c)), .01);
+  const attrH = attr.length ? attr.map(a => `<div class="row" style="gap:8px;margin:4px 0"><span style="width:46px"><b>${esc(a.s)}</b></span><span class="sp"><span class="bar" style="margin:0"><i style="width:${Math.abs(a.c) / mx * 100}%;background:${a.c >= 0 ? "var(--g)" : "var(--r)"}"></i></span></span><span style="width:76px;text-align:right">${pp(a.c)}</span></div>`).join("") : "";
+  const tr = (p.trades || []).filter(t => t.book === BOOK).map(t => `<tr><td>${esc(day(t.date))}</td><td><b>${t.qty > 0 ? "Buy" : "Sell"} ${esc(t.symbol)}</b><div class="n">${esc(Math.abs(t.qty))} @ ${fx(t.price)} · ${esc(t.reason)}</div></td><td class="r">${t.qty < 0 && num(t.realized) ? money(t.realized, 2) : ""}</td></tr>`).join("");
+  return card("All books vs the benchmark", sum, `vs SPY in percentage points. ${esc(p.label || "Paper")} · ${esc(p.asof || "")}`) + seg +
+    card(esc(bookName(BOOK)), `<p class="n">${esc(BOOKD[BOOK] || "")}</p>${kpi}${bookVsSpy(BOOK)}`, `Beta and forward P/E are value-weighted estimates from Yahoo Finance fundamentals (SPY counted as beta 1.0). Started with ${money(start)}.`) +
+    (isBench(BOOK) ? "" : card("Risk check", flags.length ? flagHtml(flags) : `<p class="ok">✓ No limit breaches.</p>`, `Limits: one stock ≤ ${LIMITS.single}% of the book, review at ${Math.abs(LIMITS.loss)}% below cost, stop within ${LIMITS.stopNear}%, book drawdown ${LIMITS.ddBook}%, earnings within ${LIMITS.earnDays} days.`)) +
+    card(`Holdings <span class="n">${hs.length}</span>`, hold, (hs.length ? `Last daily close ${esc(day(hs[0].date))}. Tap a holding for cost, valuation and the reason it's owned.` : "")) +
+    (attrH ? card("Attribution: who made the return", attrH, `Each holding's profit or loss in points of the book's starting ${money(start)}. Open positions only; realised trades are in the blotter.`) : "") +
+    card("Trade blotter", tr ? `<table class="tight">${tr}</table>` : `<p class="na">No trades yet in this book.</p>`, "Simulated fills, including costs. Realised P/L shown on sells.") +
+    `<p class="n">Simulated paper trades, not real money and not advice. Negative results are shown as they are.</p>` + foot();
 }
 
-// ---- MARKETS ----
+// ======================= MARKETS =======================
 function vMkts() {
-  const d = FEEDDATA || {}, l = d.desk_learn;
-  const tape = (t, raw) => { const it = normTape(raw); return card(t, it && it.length ? `<table>${it.map(i => `<tr><td>${x(i.name || i.symbol)}</td><td>${esc(i.price)}</td><td>${pc(i.chg_pct)}</td></tr>`).join("")}</table>` : NA, raw && (raw.asof || raw.as_of)) };
-  return tape("Equities & volatility", d.desk_markets) + tape("Rates & FX", d.desk_rates_fx) + tape("Commodities", d.desk_commodities) +
-    card("If you had bought before the move", l?.items ? `<table>${l.items.map(i => i.status ? `<tr><td>${esc(i.symbol)}</td><td class="na">${esc(i.status)}</td></tr>` : `<tr><td>${esc(i.symbol)}<div class="n">${esc(i.event || "")}</div></td><td>${pc(i.ret_pct)}<div class="n">SPY ${pc(i.spy_pct)}</div></td></tr>`).join("")}</table>` : NA, esc(l?.note || ""));
+  const d = D(), l = d.desk_learn;
+  const tbl = (t, items, raw) => card(t, items.length ? `<table><tr><th>Market</th><th class="r">Last</th><th class="r">Change</th></tr>${items.map(i => `<tr><td>${x(nameOf(i))}<div class="n">${esc(i.symbol)}</div></td><td class="r">${esc(lvl(i))}</td><td class="r">${chg(i)}</td></tr>`).join("")}</table>` : NA, raw ? `${esc(raw.quality || "delayed")} · ${esc(raw.asof || when(raw.as_of || raw.updated_at))}` : "");
+  const breadth = tape().filter(i => num(i.chg_pct) && i.symbol !== "^VIX"), upn = breadth.filter(i => i.chg_pct > 0).length;
+  return card("Breadth", breadth.length ? `<p><b>${upn} of ${breadth.length}</b> major markets rose in the last session.</p><div class="bar"><i style="width:${upn / breadth.length * 100}%;background:var(--g)"></i></div><p class="n">${x("breadth")}: a rally is sturdier when most markets join it.</p>` : NA) +
+    tbl("Equities & volatility", tape(), d.desk_tape || d.desk_markets) + tbl("Rates & currencies", rates(), d.desk_rates_fx) + tbl("Commodities", comm(), d.desk_commodities) +
+    card("If you had bought before the move", l?.items ? `<table>${l.items.map(i => i.status ? `<tr><td>${esc(i.symbol)}</td><td class="r na">${esc(i.status)}</td></tr>` : `<tr><td><b>${esc(i.symbol)}</b><div class="n">bought ${esc(day(i.event || ""))} at ${fx(i.entry)}</div></td><td class="r">${pc(i.ret_pct)}<div class="n">SPY ${pc(i.spy_pct)}</div></td></tr>`).join("")}</table>` : NA, esc(l?.note || "")) + foot();
 }
 
-// ---- BUILD: portfolio game ----
-const SL = [
-  { id: "eq", n: "Global stock ETFs", r: 6.5, v: 15, liq: 1, sh: [-40, -18, -14, -5], d: "Cheap, diversified core." },
-  { id: "ai", n: "AI / semis stocks", r: 9, v: 32, liq: 1, sh: [-55, -33, -45, -10], d: "Single-stock satellite. Big upside, big gaps." },
-  { id: "bd", n: "Bonds", r: 3.8, v: 6, liq: 1, sh: [5, -13, 3, 2], d: "Ballast. Hurt when rates jump (2022)." },
-  { id: "alt", n: "Liquid alts", r: 4.5, v: 8, liq: 1, sh: [8, 10, 1, 0], d: "Managed futures / market neutral. Diversifier." },
-  { id: "prv", n: "Private markets", r: 9, v: 14, liq: 0, sh: [-20, -5, -8, -6], d: "Illiquidity premium. Reported values lag." },
-  { id: "opt", n: "Options income", r: 6, v: 11, liq: 1, sh: [-30, -14, -11, -5], d: "Covered calls: income, capped upside." },
-  { id: "hdg", n: "Tail hedge", r: -3, v: 10, liq: 1, sh: [50, 8, 20, 10], d: "Put insurance. Designed to lose most years." },
-  { id: "cash", n: "Cash", r: 3, v: .5, liq: 1, sh: [0, 0, 0, 0], d: "Liquidity and dry powder." }];
-const SC = ["2008-style crash", "2022 rate shock", "AI bust", "Private credit run"];
-const CR = [[1, .85, .15, .15, .6, .9, -.7, 0], [.85, 1, .05, .1, .5, .8, -.6, 0], [.15, .05, 1, .15, .2, .1, .1, .1], [.15, .1, .15, 1, .15, .15, .1, 0], [.6, .5, .2, .15, 1, .55, -.4, 0], [.9, .8, .1, .15, .55, 1, -.6, 0], [-.7, -.6, .1, .1, -.4, -.6, 1, 0], [0, 0, .1, 0, 0, 0, 0, 1]];
-const PRE = { "Balanced": [35, 8, 20, 10, 8, 5, 4, 10], "AI chaser": [10, 60, 0, 0, 0, 20, 0, 10], "Level III style": [38, 5, 20, 12, 8, 4, 3, 10], "Cash pile": [0, 0, 0, 0, 0, 0, 0, 100] };
-let W = store.get("w", PRE["Balanced"]), IPS = store.get("ips", { dd: 25, liq: 15 });
-function analyse() {
-  const tot = W.reduce((a, b) => a + b, 0) || 1, w = W.map(v => v / tot);
-  const ret = w.reduce((a, v, i) => a + v * SL[i].r, 0);
-  let varr = 0; w.forEach((a, i) => w.forEach((b, j) => varr += a * b * SL[i].v * SL[j].v * CR[i][j]));
-  const vol = Math.sqrt(Math.max(varr, 0)), sc = SC.map((_, k) => w.reduce((a, v, i) => a + v * SL[i].sh[k], 0));
-  const liq = w.reduce((a, v, i) => a + v * SL[i].liq, 0) * 100, ill = 100 - liq, top = Math.max(...w) * 100;
-  return { tot, w, ret, vol, sc, worst: Math.min(...sc), liq, ill, top, sharpe: vol ? (ret - 3) / vol : 0 };
+// ======================= MORE: lab, settings, about =======================
+let MORE = store.get("more", "menu"), THEME = store.get("theme", "auto");
+const MENU = [["build", "Build a portfolio", "Allocate, stress-test and get coached against your own limits."], ["opt", "Options payoff lab", "See the payoff, worst case and breakeven of six strategies."], ["learn", "Learn & glossary", "Quiz, how an asset manager works, every term explained."],
+  ["settings", "Settings", "Theme, saved items, welcome screen."], ["sources", "Data sources & freshness", "Where every number comes from and how old it is."], ["about", "About & disclosures", "What this app is, and what it is not."]];
+function vMore() {
+  if (MORE === "menu") return card("", MENU.map(([k, n, d]) => `<button class="row-item btn link" style="display:block;width:100%;text-align:left;color:var(--t)" data-more="${k}"><b>${esc(n)}</b> <span style="float:right;color:var(--m)">›</span><div class="n">${esc(d)}</div></button>`).join("")) + foot();
+  const back = `<button class="btn link" data-more="menu">‹ More</button>`;
+  const lab = { build: () => vBuild(), opt: () => vOpt(), learn: () => vLearn() };
+  if (lab[MORE]) return back + `<h2>${esc(MENU.find(m => m[0] === MORE)[1])}</h2>` + lab[MORE]();
+  if (MORE === "settings") return back + `<h2>Settings</h2>` + card("Appearance", `<div class="strip">${[["auto", "Match phone"], ["dark", "Dark"], ["light", "Light"]].map(([k, n]) => `<button class="btn sm ${THEME === k ? "on" : ""}" data-thm="${k}">${n}</button>`).join("")}</div>`) +
+    card("Your data on this phone", `<p>${READ.size} ${READ.size === 1 ? "story" : "stories"} marked read · ${Object.keys(SAVED).length} saved ${Object.keys(SAVED).length === 1 ? "item" : "items"}.</p><button class="btn sm" data-act="clear">Clear read & saved</button><button class="btn sm" data-act="welcome">Show the welcome screen</button>`, "Nothing you do in the app leaves this phone. There is no account and no tracking.");
+  if (MORE === "sources") { const d = D(), rows = [["Headlines (8 outlets)", d.desk_headlines, "RSS, every 30 min"], ["Paper books & holdings", d.desk_paper, "Desk SQLite, after each close"], ["Market tape", d.desk_tape || d.desk_markets, "Yahoo Finance, delayed"], ["Rates & currencies", d.desk_rates_fx, "Yahoo Finance, delayed"], ["Commodities", d.desk_commodities, "Yahoo Finance, delayed"], ["Regime & screen", d.desk_brief, "Desk rules"], ["Alerts", d.desk_alerts, "Desk rules"]];
+    return back + `<h2>Data sources & freshness</h2>` + card("", `<table class="tight"><tr><th>Data</th><th>Source</th><th class="r">Updated</th></tr>${rows.map(([n, r, s]) => `<tr><td>${esc(n)}</td><td class="n">${esc(r?.quality || s)}</td><td class="r">${r?.updated_at ? esc(ago(r.updated_at)) : '<span class="na">missing</span>'}</td></tr>`).join("")}<tr><td>Explained stories</td><td class="n">Desk, weekday mornings</td><td class="r">${esc(AS)}</td></tr><tr><td>This phone fetched</td><td class="n">Supabase feed</td><td class="r">${FETCHED ? esc(ago(FETCHED)) : "never"}</td></tr></table>`,
+      "News: CNBC, CNBC Markets, MarketWatch, WSJ Markets, Bloomberg, Financial Times, Federal Reserve, Bank of Canada, plus LinkedIn posts chosen by the desk. Reuters has no public feed. Prices are delayed end-of-day closes, never real-time.") }
+  return back + `<h2>About Invest Desk</h2>` + card("What it is", `<p>A research and teaching desk for one investor. Every weekday it explains the market news from every major outlet, runs four <b>simulated</b> paper portfolios against the S&P 500, checks them against risk limits, and shows the results, good or bad.</p>`) +
+    card("Disclosures", `<ul><li><b>Not investment advice.</b> Nothing here is a recommendation to buy or sell any security.</li><li><b>Paper money only.</b> The books are simulations; no real orders are placed and no brokerage account is connected.</li><li><b>Delayed data.</b> Prices are end-of-day or delayed and may be wrong or missing; missing data is shown as "n/a", never estimated.</li><li><b>Hindsight is not a forecast.</b> Past and simulated results do not predict future returns.</li><li>News is summarised from third-party outlets, which own their content. Links may be paywalled.</li></ul>`) +
+    card("Privacy", `<p>No account, no ads, no tracking. Read and saved items live only in this phone's storage. The app downloads one public, read-only data feed.</p>`) + card("Version", `<p>${esc(VERSION)}</p>`) + foot();
 }
-function coach(a) {
-  const o = [], bad = [];
-  if (a.worst < -IPS.dd) bad.push(`Your worst scenario (${a.worst.toFixed(0)}%) breaks your ${IPS.dd}% drawdown limit. The ${x("IPS")} rule: change the portfolio, not the limit. Trim the riskiest sleeve or add bonds, cash or a hedge.`); else o.push(`Your worst scenario (${a.worst.toFixed(0)}%) fits inside your ${IPS.dd}% limit.`);
-  if (a.liq < IPS.liq) bad.push(`Only ${a.liq.toFixed(0)}% is sellable quickly but you set aside ${IPS.liq}% for liquidity needs. Add cash or bonds.`);
-  if (a.ill > 20) bad.push(`${a.ill.toFixed(0)}% in private markets is a lot of locked money. A ${x("gate")} could trap it exactly when you need it.`);
-  const ai = a.w[1] * 100 + a.w[5] * 100 * .8;
-  if (ai > 30) bad.push(`About ${ai.toFixed(0)}% rides on the AI theme (stocks plus covered calls, which behave like stocks). That is ${x("concentration")}.`);
-  if (a.w[6] > 0 && a.w[6] < .01) o.push("A tail hedge costs a little every year; it is insurance, not a return source.");
-  if (!bad.length) o.push("No rule broken. Next test: can you hold this through the worst scenario without selling?");
-  return bad.map(t => `<p class="bad">⚠ ${t}</p>`).join("") + o.map(t => `<p class="ok">✓ ${t}</p>`).join("");
-}
-function vBuild() {
-  const a = analyse();
-  return `<p class="n">Teaching game with paper money. Numbers are rounded, stylized assumptions, not forecasts or advice.</p>
-  <div class="row">${Object.keys(PRE).map(k => `<button class="btn sm" data-pre="${esc(k)}">${esc(k)}</button>`).join("")}</div>
-  <section class="card"><h3>Allocation <span class="${Math.abs(a.tot - 100) < .5 ? "up" : "dn"}">${a.tot.toFixed(0)}%</span></h3>${Math.abs(a.tot - 100) < .5 ? "" : '<button class="btn sm" data-norm>Make it 100%</button>'}
-  ${SL.map((s, i) => `<label class="sl"><span>${esc(s.n)} <b>${W[i]}%</b></span><input type="range" min="0" max="100" value="${W[i]}" data-w="${i}"><small>${esc(s.d)}</small></label>`).join("")}</section>
-  <section class="card"><h3>Your limits (IPS)</h3><label class="sl"><span>Max drawdown I can accept <b>${IPS.dd}%</b></span><input type="range" min="5" max="50" value="${IPS.dd}" data-ips="dd"></label>
-  <label class="sl"><span>Cash I may need fast <b>${IPS.liq}%</b></span><input type="range" min="0" max="40" value="${IPS.liq}" data-ips="liq"></label></section>
-  <section class="card"><h3>Results</h3><div class="kpi"><div>Expected return<b>${a.ret.toFixed(1)}%</b></div><div>${x("volatility")}<b>${a.vol.toFixed(1)}%</b></div><div>${x("Sharpe ratio")}<b>${a.sharpe.toFixed(2)}</b></div><div>Sellable fast<b>${a.liq.toFixed(0)}%</b></div></div>
-  <table>${SC.map((n, k) => `<tr><td>${esc(n)}</td><td>${pc(a.sc[k])}</td></tr>`).join("")}</table></section>
-  <section class="card"><h3>Coach</h3>${coach(a)}</section>
-  <p class="n">Scenario shocks are stylized for teaching. A private fund's reported loss lags reality. Correlations are assumed and rise in real crashes.</p>`;
-}
+const foot = () => `<p class="foot">Simulation and teaching only · not investment advice · delayed data<br>Invest Desk ${esc(VERSION)}</p>`;
 
-// ---- OPTIONS lab ----
-const STR = {
-  cc: { n: "Covered call", legs: [["s", 1, 0], ["c", -1, 1]], t: "Own 100 shares, sell a call. You collect premium and give up gains above the strike.", w: "Income in flat or slow-rising markets. Lags big rallies." },
-  pp: { n: "Protective put", legs: [["s", 1, 0], ["p", 1, 1]], t: "Own shares and buy a put. Your loss is capped at the strike, minus the premium.", w: "Insurance before an event. Renewing costs money every time." },
-  co: { n: "Collar", legs: [["s", 1, 0], ["p", 1, 1], ["c", -1, 2]], t: "Shares, a bought put, and a sold call. The call pays for the put.", w: "Protect a big winner cheaply, in exchange for capped upside." },
-  bcs: { n: "Bull call spread", legs: [["c", 1, 1], ["c", -1, 2]], t: "Buy a call and sell a higher call. Cheaper than a plain call; gains capped.", w: "Defined-risk bullish bet. You can only lose the net premium." },
-  csp: { n: "Cash-secured put", legs: [["p", -1, 1]], t: "Sell a put, hold the cash to buy shares if assigned.", w: "Paid to wait for a lower price, but you still own the downside." },
-  str: { n: "Long straddle", legs: [["c", 1, 1], ["p", 1, 1]], t: "Buy a call and a put at the same strike. Profit from a big move either way.", w: "Its price is the market's implied move (earnings). Needs a bigger move than priced." }
-};
-// sensible example strikes/premiums as a share of the stock price: [k1, k2, p1, p2]
-const DEF = { cc: [1.05, 1.1, .03, 0], pp: [.95, 1.1, .02, 0], co: [.95, 1.1, .02, .02], bcs: [1, 1.1, .05, .02], csp: [.95, 1.1, .025, 0], str: [1, 1.1, .04, 0] };
-let OP = store.get("op", { k: "cc", s: 100, k1: 105, k2: 115, p1: 3, p2: 1 });
-function payoff(st, S0, K, P, S) { return st.legs.reduce((tot, [ty, q, ki]) => { const k = K[ki], p = P[ki]; if (ty === "s") return tot + q * (S - S0); const v = ty === "c" ? Math.max(S - k, 0) : Math.max(k - S, 0); return tot + q * (v - p) }, 0) * 100 }
-function vOpt() {
-  const st = STR[OP.k], K = [0, OP.k1, OP.k2], P = [0, OP.p1, OP.p2], S0 = OP.s, N = 160, pts = [];
-  for (let i = 0; i <= N; i++) { const S = S0 * 2 * i / N; pts.push([S, payoff(st, S0, K, P, S)]) }
-  const ys = pts.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), span = (hi - lo) || 1, W_ = 320, H_ = 150;
-  const px = S => (S / (S0 * 2)) * W_, py = y => H_ - 10 - ((y - lo) / span) * (H_ - 20);
-  const path = pts.map((p, i) => (i ? "L" : "M") + px(p[0]).toFixed(1) + " " + py(p[1]).toFixed(1)).join(" ");
-  const be = []; for (let i = 1; i < pts.length; i++) { const [s0, y0] = pts[i - 1], [s1, y1] = pts[i]; if ((y0 < 0) !== (y1 < 0)) be.push(s0 + (s1 - s0) * (0 - y0) / (y1 - y0)) }
-  const fm = v => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
-  const capHi = pts[N][1] > pts[N - 8][1] + 1e-6 ? "Unlimited" : fm(hi), capLo = fm(lo);
-  const f = (k, l, mn = 0.01) => `<label class="sl"><span>${l}</span><input type="number" inputmode="decimal" step="any" min="${mn}" value="${OP[k]}" data-op="${k}"></label>`;
-  return `<p class="n">Payoff at expiry per 1 contract (100 shares). Premiums are examples: type your broker's real prices. Not advice.</p>
-  <div class="row">${Object.entries(STR).map(([k, s]) => `<button class="btn sm ${OP.k === k ? "on" : ""}" data-str="${k}">${esc(s.n)}</button>`).join("")}</div>
-  <section class="card"><h3>${esc(st.n)}</h3><p>${x(st.t)}</p><p class="why">${x(st.w)}</p>
-  <div class="grid2">${f("s", "Stock price")}${f("k1", "Strike 1")}${["co", "bcs"].includes(OP.k) ? f("k2", "Strike 2") : ""}${f("p1", OP.k === "str" ? "Premium (each leg)" : "Premium 1", 0)}${["co", "bcs"].includes(OP.k) ? f("p2", "Premium 2", 0) : ""}</div>
-  <svg viewBox="0 0 ${W_} ${H_}" class="chart"><line x1="0" x2="${W_}" y1="${py(0)}" y2="${py(0)}" stroke="#555" stroke-dasharray="3"/><line x1="${px(S0)}" x2="${px(S0)}" y1="0" y2="${H_}" stroke="#334"/><path d="${path}" fill="none" stroke="#ffb000" stroke-width="2.5"/></svg>
-  <div class="kpi"><div>Best case<b>${capHi}</b></div><div>Worst case<b>${capLo}</b></div><div>${x("breakeven")}<b>${be.length ? be.map(b => b.toFixed(1)).join(" / ") : "none"}</b></div></div></section>
-  <section class="card"><h3>Before earnings</h3><p>${x("implied volatility")} is high before earnings and collapses after (${x("IV crush")}). A long option can lose even when you call the direction. The ${x("straddle")} price is the ${x("implied move")}: only buy it if you expect a bigger move than that.</p></section>`;
+// ======================= shell =======================
+const V = { today: vToday, news: vNews, book: vBook, mkts: vMkts, more: vMore };
+let view = store.get("view3", "today"); if (!V[view]) view = "today";
+function render(keep) {
+  const y = scrollY; let html;
+  try { html = V[view]() } catch (e) { console.error(e); html = card("Something went wrong", `<p>This screen couldn't be drawn from the current data. Other tabs still work.</p><p class="n">${esc(e.message)}</p>`) }
+  $("#main").innerHTML = html;
+  document.querySelectorAll("nav button").forEach(b => b.dataset.v === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  if (FROM_CACHE && FEEDDATA) $("#main").insertAdjacentHTML("afterbegin", `<div class="banner" role="status">Offline: showing data saved ${esc(ago(FETCHED))}.</div>`);
+  keep ? scrollTo(0, y) : scrollTo(0, 0);
 }
+function go(v) { view = v; store.set("view3", v); if (v === "news") { setTimeout(() => { SEEN = Math.max(SEEN, ...wire().map(i => i.at)); store.set("seen", SEEN) }, 4000) } render() }
+function applyTheme() { document.body.dataset.theme = THEME; }
+function statusSheet() { const age = FETCHED ? ago(FETCHED) : "never"; sheet(`<h3>Data status</h3><p><span class="dot ${!FEEDDATA ? "bad" : FROM_CACHE ? "warn" : "ok"}"></span> ${!FEEDDATA ? "No data yet." : FROM_CACHE ? "Offline. Showing data saved " + esc(age) + "." : "Live feed, fetched " + esc(age) + "."}</p><p class="n">Prices are end-of-day closes (delayed). Headlines refresh every 30 minutes; the app checks every 5 minutes while open.</p><button class="btn sm" data-more-go="sources">Full source list</button>`) }
+function welcome() { sheet(`<div class="eyebrow">Welcome</div><h2>Your portfolio desk, in your pocket</h2><ul><li><b>Today</b> tells you if anything needs action, then what matters to your books.</li><li><b>News</b> explains the market's stories from every major outlet, with sources.</li><li><b>Portfolio</b> shows four paper books against the S&P 500, with risk checks.</li></ul><p class="why">Simulated paper money and teaching only. Not investment advice. Prices are delayed.</p><button class="btn pri" data-act="onb">I understand. Open the desk</button>`) }
 
-// ---- LEARN ----
-let Q = store.get("quiz", { i: 0, ok: 0, done: false });
-function vLearn() {
-  const q = QUIZ[Q.i];
-  const quiz = Q.done ? `<p><b>Score: ${Q.ok}/${QUIZ.length}</b></p><button class="btn sm" data-qreset>Retry</button>` :
-    `<p><b>${esc(q.q)}</b></p>${q.o.map((o, i) => `<button class="btn opt" data-ans="${i}">${esc(o)}</button>`).join("")}<p class="n">Question ${Q.i + 1} of ${QUIZ.length}</p>`;
-  return `<section class="card"><h3>Quiz</h3>${quiz}</section>
-  <section class="card"><h3>How an asset manager works</h3><ol><li>Write the ${x("IPS")}: goals, risk limits, horizon, liquidity, taxes.</li><li>Set the ${x("strategic asset allocation")} from the IPS, not from the hot stock.</li><li>Build a ${x("core-satellite")} portfolio.</li><li>Set a ${x("risk budget")} and ${x("position sizing")}.</li><li>Stress test it (try the Build tab).</li><li>${x("rebalancing")} by rule, and write down why you own each thing.</li></ol></section>` +
-    GUIDES.map(g => `<section class="card"><h3>${esc(g.n)}</h3><h4>Role</h4><p>${x(g.r)}</p><h4>How it fails</h4><p>${x(g.f)}</p><h4>How to judge it</h4><p>${x(g.j)}</p></section>`).join("") +
-    `<section class="card"><h3>Glossary</h3><input class="search" placeholder="Search terms" data-gs>${GLOSSARY.map(g => `<div class="gi" data-t="${esc(g.k.toLowerCase())}"><b class="t" data-k="${esc(g.k.toLowerCase())}">${esc(g.k)}</b></div>`).join("")}</section>`;
-}
-
-// ---- LAB: portfolio game, options payoffs, lessons ----
-let LAB = store.get("lab", "build");
-const vLab = () => `<div class="seg">${[["build", "Build a portfolio"], ["opt", "Options"], ["learn", "Learn"]].map(([k, n]) => `<button class="btn sm ${k === LAB ? "on" : ""}" data-lab="${k}">${n}</button>`).join("")}</div>` + ({ build: vBuild, opt: vOpt, learn: vLearn }[LAB])();
-
-// ---- shell ----
-const V = { brief: vBrief, news: vNews, book: vBook, mkts: vMkts, lab: vLab };
-let view = store.get("view2", "brief"); if (!V[view]) view = "brief";
-function render() { const y = scrollY; $("#main").innerHTML = V[view](); document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); scrollTo(0, y) }
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-v],[data-lab],[data-tag],[data-pre],[data-norm],[data-str],[data-ans],[data-qreset]"); if (!b) return;
-  if (b.dataset.v) { view = b.dataset.v; store.set("view2", view); render(); scrollTo(0, 0); return }
-  else if (b.dataset.lab) { LAB = b.dataset.lab; store.set("lab", LAB) }
-  else if (b.dataset.tag) { TAG = b.dataset.tag }
-  else if (b.dataset.pre) { W = [...PRE[b.dataset.pre]]; store.set("w", W) }
-  else if (b.dataset.norm) { const t = W.reduce((a, c) => a + c, 0) || 1; W = W.map(v => Math.round(v / t * 100)); store.set("w", W) }
-  else if (b.dataset.str) { OP.k = b.dataset.str; const S = OP.s, d = DEF[OP.k]; Object.assign(OP, { k1: +(S * d[0]).toFixed(2), k2: +(S * d[1]).toFixed(2), p1: +(S * d[2]).toFixed(2), p2: +(S * d[3]).toFixed(2) }); store.set("op", OP) }
-  else if (b.dataset.ans != null) { const q = QUIZ[Q.i], ok = +b.dataset.ans === q.a; Q.ok += ok ? 1 : 0; sheet(`<h3>${ok ? "Correct" : "Not quite"}</h3><p>${x(q.e)}</p>`); Q.i++; if (Q.i >= QUIZ.length) { Q.done = true } store.set("quiz", Q) }
-  else if (b.dataset.qreset != null) { Q = { i: 0, ok: 0, done: false }; store.set("quiz", Q) }
-  render();
+  const t = e.target.closest(".t"); if (t) { const g = GL[t.dataset.k]; if (g) sheet(`<h3>${esc(g.k)}</h3><p>${esc(g.p)}</p><p class="why"><b>Why it matters:</b> ${esc(g.w)}</p>${g.l ? `<p class="n">CFA Level III link: ${esc(g.l)}</p>` : ""}`); return }
+  if (e.target.closest("[data-close]") || e.target.id === "sheet") { closeSheet(); return }
+  if (e.target.closest("#status")) { statusSheet(); return }
+  const b = e.target.closest("[data-v],[data-act],[data-open],[data-save],[data-wsave],[data-unsave],[data-read],[data-goto],[data-newsv],[data-tag],[data-book],[data-more],[data-more-go],[data-thm],[data-pre],[data-norm],[data-str],[data-ans],[data-qreset]"); if (!b) return;
+  const ds = b.dataset;
+  if (ds.v) return go(ds.v);
+  if (ds.act === "refresh") return loadFeed(true);
+  if (ds.act === "onb") { store.set("onb", 1); closeSheet(); return }
+  if (ds.act === "welcome") return welcome();
+  if (ds.act === "clear") { READ = new Set(); SAVED = {}; store.set("read", []); store.set("saved", {}); toast("Cleared"); return render(true) }
+  if (ds.goto) { e.preventDefault(); OPEN.add(ds.goto); NEWSV = "explained"; TAG = "All"; Q = ""; go("news"); setTimeout(() => { const h = [...document.querySelectorAll("h3[data-open]")].find(z => z.dataset.open === ds.goto); h && h.scrollIntoView({ block: "start" }) }, 30); return }
+  if (ds.moreGo) { closeSheet(); MORE = ds.moreGo; store.set("more", MORE); return go("more") }
+  if (ds.open != null) { const id = ds.open; OPEN.has(id) ? OPEN.delete(id) : (OPEN.add(id), READ.add(id), store.set("read", [...READ])) }
+  else if (ds.save != null) { const id = ds.save; SAVED[id] ? delete SAVED[id] : SAVED[id] = { t: id, at: Date.now() }; store.set("saved", SAVED); toast(SAVED[id] ? "Saved" : "Removed") }
+  else if (ds.wsave != null) { const k = "w:" + ds.wsave, i = wire().find(z => z.u === ds.wsave); SAVED[k] ? delete SAVED[k] : i && (SAVED[k] = { t: i.t, u: i.u, s: i.s, at: Date.now() }); store.set("saved", SAVED); toast(SAVED[k] ? "Saved" : "Removed") }
+  else if (ds.unsave != null) { delete SAVED[ds.unsave]; store.set("saved", SAVED) }
+  else if (ds.read != null) { READ.has(ds.read) ? READ.delete(ds.read) : READ.add(ds.read); store.set("read", [...READ]) }
+  else if (ds.newsv) { NEWSV = ds.newsv; store.set("newsv", NEWSV) }
+  else if (ds.tag) { TAG = ds.tag }
+  else if (ds.book) { BOOK = ds.book; store.set("book", BOOK) }
+  else if (ds.more) { MORE = ds.more; store.set("more", MORE); return render() }
+  else if (ds.thm) { THEME = ds.thm; store.set("theme", THEME); applyTheme() }
+  else if (ds.pre) { W = [...PRE[ds.pre]]; store.set("w", W) }
+  else if (ds.norm != null) { const s = W.reduce((a, c) => a + c, 0) || 1; W = W.map(v => Math.round(v / s * 100)); store.set("w", W) }
+  else if (ds.str) { OP.k = ds.str; const S = OP.s, d = DEF[OP.k]; Object.assign(OP, { k1: +(S * d[0]).toFixed(2), k2: +(S * d[1]).toFixed(2), p1: +(S * d[2]).toFixed(2), p2: +(S * d[3]).toFixed(2) }); store.set("op", OP) }
+  else if (ds.ans != null) { const q = QUIZ[QZ.i], ok = +ds.ans === q.a; QZ.ok += ok ? 1 : 0; sheet(`<h3>${ok ? "Correct" : "Not quite"}</h3><p>${x(q.e)}</p>`); QZ.i++; if (QZ.i >= QUIZ.length) QZ.done = true; store.set("quiz", QZ) }
+  else if (ds.qreset != null) { QZ = { i: 0, ok: 0, done: false }; store.set("quiz", QZ) }
+  render(true);
 });
-document.addEventListener("input", e => {
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("t")) { e.preventDefault(); e.target.click() } });
+let qT; document.addEventListener("input", e => {
   const t = e.target;
-  if (t.dataset.w != null) { W[+t.dataset.w] = +t.value; store.set("w", W); t.closest("label").querySelector("b").textContent = t.value + "%"; clearTimeout(window._d); window._d = setTimeout(render, 250) }
-  else if (t.dataset.ips) { IPS[t.dataset.ips] = +t.value; store.set("ips", IPS); clearTimeout(window._d); window._d = setTimeout(render, 250) }
-  else if (t.dataset.op) { const v = parseFloat(t.value); if (v >= 0) { OP[t.dataset.op] = v; store.set("op", OP); clearTimeout(window._d); window._d = setTimeout(() => { const el = document.activeElement, k = el && el.dataset.op; render(); if (k) { const n = $(`[data-op="${k}"]`); n && n.focus() } }, 600) } }
+  if (t.dataset.q != null) { Q = t.value; clearTimeout(qT); qT = setTimeout(() => { const pos = t.selectionStart; render(true); const n = $("[data-q]"); if (n) { n.focus(); n.setSelectionRange(pos, pos) } }, 250) }
+  else if (t.dataset.w != null) { W[+t.dataset.w] = +t.value; store.set("w", W); t.closest("label").querySelector("b").textContent = t.value + "%"; clearTimeout(window._d); window._d = setTimeout(() => render(true), 250) }
+  else if (t.dataset.ips) { IPS[t.dataset.ips] = +t.value; store.set("ips", IPS); clearTimeout(window._d); window._d = setTimeout(() => render(true), 250) }
+  else if (t.dataset.op) { const v = parseFloat(t.value); if (v >= 0) { OP[t.dataset.op] = v; store.set("op", OP); clearTimeout(window._d); window._d = setTimeout(() => { const k = document.activeElement?.dataset?.op; render(true); if (k) { const n = $(`[data-op="${k}"]`); n && n.focus() } }, 600) } }
   else if (t.dataset.gs != null) { const q = t.value.toLowerCase(); document.querySelectorAll(".gi").forEach(g => g.hidden = !g.dataset.t.includes(q)) }
 });
-render(); loadFeed(); setInterval(loadFeed, 300000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) loadFeed() }); // refresh when the app is reopened
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
+// pull down at the top to refresh
+let y0 = null; addEventListener("touchstart", e => { y0 = scrollY <= 0 && $("#sheet").hidden ? e.touches[0].clientY : null }, { passive: true });
+addEventListener("touchmove", e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0; $("#ptr").style.height = dy > 20 ? Math.min(dy - 20, 44) + "px" : "0"; $("#ptr").textContent = dy > 90 ? "Release to refresh" : "Pull to refresh" }, { passive: true });
+addEventListener("touchend", e => { if (y0 == null) return; const dy = (e.changedTouches[0]?.clientY || 0) - y0; $("#ptr").style.height = "0"; y0 = null; if (dy > 90) loadFeed(true) });
+
+document.addEventListener("DOMContentLoaded", () => {
+  applyTheme(); stamp(); render(); loadStories(); loadFeed();
+  if (!store.get("onb")) welcome();
+  setInterval(() => { if (!document.hidden) loadFeed() }, 300000); setInterval(stamp, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - FETCHED > 60000) loadFeed() });
+  addEventListener("online", () => loadFeed());
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
+});
