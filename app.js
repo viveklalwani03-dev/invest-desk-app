@@ -29,8 +29,9 @@ fetch("stories.json?" + Date.now(), { cache: "no-store" }).then(r => r.json()).t
 const srcs = s => (s.src || []).filter(u => /^https:\/\//.test(u.url)).map(u => `<a href="${esc(u.url)}" rel="noopener" target="_blank">${esc(u.name)}${u.date ? " (" + esc(u.date) + ")" : ""}</a>`).join(" · ");
 function vNews() {
   const strip = ["SPY", "QQQ", "^VIX", "^TNX", "CAD=X"].map(s => { const i = find(s); return i ? `<span class="chip t" data-k="${esc(s.toLowerCase())}">${esc(s)} ${esc(i.price)} ${pc(i.chg_pct)}</span>` : "" }).join("");
-  const done = store.get("quiz.stories", {});
-  return `<p class="n">Briefing snapshot as of ${esc(AS)}. Tap any dotted word to learn it.</p><div class="strip">${strip || '<span class="na">live prices not loaded</span>'}</div>` +
+  const hl = (FEEDDATA?.desk_headlines?.items || []).filter(i => /^https:\/\//.test(i.u)).slice(0, 12);
+  const wire = hl.length ? `<article class="card"><span class="tag">Live wire</span><p class="n">Headlines only, updated every 30 min, not explained yet. Explained stories are below.</p>${hl.map(i => `<p><a href="${esc(i.u)}" rel="noopener" target="_blank">${esc(i.t)}</a> <span class="n">${esc(i.s)} · ${new Date(i.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></p>`).join("")}</article>` : "";
+  return `<p class="n">Tap any dotted word to learn it. Explained stories as of ${esc(AS)}.</p><div class="strip">${strip || '<span class="na">live prices not loaded</span>'}</div>${wire}` +
     ST.map(s => `<article class="card"><span class="tag">${esc(s.tag)}</span><h3>${esc(s.title)}</h3>
     <h4>What happened</h4><p>${x(s.what)}</p><h4>Why it matters</h4><p>${x(s.why)}</p><h4>What to watch</h4><p>${x(s.watch)}</p>
     <details><summary>Test yourself</summary><p><b>${esc(s.q.q)}</b></p><p class="why">${x(s.q.a)}</p></details>${s.src ? `<p class="n">Sources: ${srcs(s)}</p>` : ""}</article>`).join("") +

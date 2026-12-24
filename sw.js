@@ -1,5 +1,5 @@
 // Cache the app shell so it opens offline; always try the network first so updates arrive. Feed is never cached here.
-const C = "desk-v2", FILES = ["./", "index.html", "app.js", "content.js", "manifest.json", "icon.svg"];
+const C = "desk-v3", FILES = ["./", "index.html", "app.js", "content.js", "manifest.json", "icon.svg"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(FILES))) });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))));
 self.addEventListener("fetch", e => {
