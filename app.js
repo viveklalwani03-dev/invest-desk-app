@@ -139,6 +139,9 @@ function vLive() {
   const p = d.desk_paper, b = d.desk_brief, l = d.desk_learn, a = d.desk_alerts;
   return tape("Indices & movers", d.desk_markets) + tape("Rates & FX", d.desk_rates_fx) + tape("Commodities", d.desk_commodities) +
     sec("Paper books (simulated)", p && p.books ? `<table>${p.books.map(b => `<tr><td>${esc(b.name)}</td><td>${esc(b.equity)}</td><td>${pc(b.day_pct)}</td></tr>`).join("")}</table>` : null, p?.asof) +
+    sec("Paper holdings: what each book bought and why", p && p.positions ? (p.positions.length ? Object.entries(p.positions.reduce((g, h) => ((g[h.book] ||= []).push(h), g), {})).map(([bk, hs]) =>
+      `<h4>${esc(bk)}</h4><table>${hs.map(h => `<tr><td><b>${esc(h.symbol)}</b> <span class="n">${esc(h.qty)} @ ${esc(h.avg_cost)}</span><div class="n">${x(String(h.why || "").replace(/^[^:]+:\s*/, ""))}${h.stop ? ` · stop ${(+h.stop).toFixed(2)}` : ""}${h.target ? ` · target ${(+h.target).toFixed(2)}` : ""}</div></td><td>${h.last ?? '<span class="na">n/a</span>'}<div class="n">${esc(h.date || "")}</div></td><td>${pc(h.pl_pct)}</td></tr>`).join("")}</table>`).join("") +
+      `<div class="n">Simulated paper trades, not real money and not advice. Prices are the last daily close.</div>` : '<span class="na">no open paper positions</span>') : null, p?.asof) +
     sec("Regime", b ? `<b>${x(b.regime || "n/a")}</b><div class="n">${esc(b.why || "")}</div>` : null, b?.asof) +
     sec("If bought before the move", l && l.items ? `<table>${l.items.map(i => i.status ? `<tr><td>${esc(i.symbol)}</td><td class="na">${esc(i.status)}</td></tr>` : `<tr><td>${esc(i.symbol)}<div class="n">${esc(i.event || "")}</div></td><td>${pc(i.ret_pct)}<div class="n">SPY ${pc(i.spy_pct)}</div></td></tr>`).join("")}</table><div class="n">${esc(l.note)}</div>` : null, l?.asof) +
     sec("Alerts", a && a.items && a.items.length ? `<table>${a.items.map(i => `<tr><td>${esc(i.title)}</td></tr>`).join("")}</table>` : null, a?.asof);
