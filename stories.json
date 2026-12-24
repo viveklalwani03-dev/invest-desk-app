@@ -1,23 +1,86 @@
 {
- "asof": "Dec 22-24, 2026",
+ "asof": "Dec 24, 2026",
  "stories": [
+  {
+   "tag": "Policy",
+   "title": "US and China extend their trade truce, but the chip fight is not settled",
+   "what": "The US and China agreed to extend their trade truce by six months, through July 10, while President Trump weighs a bill that would tighten AI chip export controls (CNBC, Dec 23). MarketWatch reports China is threatening to curb rare-earth sales in response. Bloomberg says emerging-market stocks and currencies rose on the extension (Dec 24). WSJ says chip stocks swung on Dec 23 as Trump cast uncertainty over the bill. Read from feed headlines and summaries, not the full articles.",
+   "why": "Two risks moved in opposite directions. Tariff risk fell for six months, which helps global trade and emerging markets. Chip risk stays open: export limits cut US chipmakers' China sales, and rare earths are inputs for chips, EVs and defence. Paper Book A holds MU, SNDK, SMCI and VRT, so this is a live exposure, not background noise.",
+   "watch": "Whether Trump signs, vetoes or changes the chip bill, and whether China acts on rare earths.",
+   "q": {"q": "A truce is extended but a chip bill is pending. Is trade risk lower or higher for a chip-heavy portfolio?", "a": "Lower for the broad market, still high for chips. Diversified holders gain; concentrated chip holders still carry the policy risk."},
+   "src": [
+    {"name": "CNBC", "url": "https://www.cnbc.com/2026/12/23/trump-china-trade-truce-extension-bessent-greer.html", "date": "Dec 23, 2026"},
+    {"name": "MarketWatch", "url": "https://www.marketwatch.com/story/rare-earth-stocks-surge-as-china-weighs-banning-critical-mineral-exports-threatening-new-u-s-trade-war-fe6a5c3f", "date": "Dec 24, 2026"},
+    {"name": "Bloomberg", "url": "https://www.bloomberg.com/news/articles/2026-12-24/em-stocks-currencies-gain-as-us-china-trade-truce-extended", "date": "Dec 24, 2026"},
+    {"name": "WSJ", "url": "https://www.wsj.com/finance/stocks/chip-stocks-swing-on-trump-question-dcbce004", "date": "Dec 23, 2026"}
+   ]
+  },
+  {
+   "tag": "Rates",
+   "title": "Inflation is re-accelerating and central banks are hiking, not cutting",
+   "what": "CNBC reports core PCE inflation, the Fed's preferred measure, rose to a three-year high in November (Dec 23); WSJ says it came in slightly above forecasts and Treasurys shrugged it off. The feed summaries give forecasts, not the exact actual figure. Abroad, the ECB raised rates after the Fed did (Dec 17) and forecast inflation near 3.1% through 2027, and Japan raised its rate to a 31-year high (Dec 18).",
+   "why": "When the world's big central banks are all hiking, cash and short bonds pay more and the bar for owning stocks rises. Long-duration assets (unprofitable growth, long bonds) suffer most. It also argues against assuming rate cuts will rescue a weak position.",
+   "watch": "The Fed's January meeting, the next CPI and PCE reports, and the US 2-year yield.",
+   "q": {"q": "Why do rate hikes hurt growth stocks more than value stocks?", "a": "More of a growth stock's value sits in profits far in the future, and higher rates shrink what those distant profits are worth today."},
+   "src": [
+    {"name": "CNBC", "url": "https://www.cnbc.com/2026/12/23/pce-inflation-november.html", "date": "Dec 23, 2026"},
+    {"name": "WSJ", "url": "https://www.wsj.com/livecoverage/stock-market-today-dow-sp-500-nasdaq-12-23-2026", "date": "Dec 23, 2026"},
+    {"name": "CNBC (ECB)", "url": "https://www.cnbc.com/2026/12/17/boe-ecb-fed-interest-rates.html", "date": "Dec 17, 2026"},
+    {"name": "CNBC (Japan)", "url": "https://www.cnbc.com/2026/12/18/japan-november-inflation-boj-rates.html", "date": "Dec 18, 2026"}
+   ]
+  },
   {
    "tag": "LinkedIn",
    "title": "An economist expects the Fed to keep hiking in 2027",
    "what": "In a LinkedIn post on Dec 23, Tuan Nguyen, an economist at RSM US, wrote that November data showed US consumers still spending, incomes still growing, and lower energy prices easing budgets. He put core inflation at 3.4% from a year ago and said his team expects Fed rate hikes in January and March. This is one forecaster's view, read from his post; I did not check the figures against the official release.",
    "why": "A strong consumer lets the Fed raise rates without breaking the economy, which is bad news for bonds and for richly valued growth stocks. Service prices are the sticky part: energy relief can reverse fast, but service inflation decides how far the Fed goes.",
    "watch": "January Fed decision, the next core PCE release, and whether service prices start to cool.",
-   "q": {
-    "q": "Why would falling gas prices not be enough for the Fed to stop hiking?",
-    "a": "Energy swings both ways quickly. The Fed watches core and service prices, which move slowly and reflect wages, so it wants those to cool before it stops."
-   },
+   "q": {"q": "Why would falling gas prices not be enough for the Fed to stop hiking?", "a": "Energy swings both ways quickly. The Fed watches core and service prices, which move slowly and reflect wages, so it wants those to cool before it stops."},
+   "src": [{"name": "LinkedIn post by Tuan Nguyen (RSM US), read from Vivek's feed", "url": "https://www.linkedin.com/feed/", "date": "Dec 23, 2026"}]
+  },
+  {
+   "tag": "Companies",
+   "title": "Buybacks hit a record, and chipmakers are now doing the buying",
+   "what": "The Financial Times reports US company share buybacks reached a record $1.2tn this year despite the AI spending boom, with chipmakers and hardware companies making up for a drop in buybacks by the Big Tech 'hyperscalers' (Dec 24). Read from the headline and summary.",
+   "why": "Buybacks are steady demand for shares and support prices. The shift matters: hyperscalers are spending cash on data centres instead of buying back stock, while the chip suppliers they pay are flush. If AI capex slows, both the suppliers' profits and their buybacks are at risk at the same time.",
+   "watch": "Hyperscaler capex guidance in January earnings, and whether chipmaker buybacks continue.",
+   "q": {"q": "Is a big buyback always good for shareholders?", "a": "Only if the shares are bought below their value. Buying back expensive stock at a peak destroys value, even though it lifts the price short term."},
+   "src": [{"name": "Financial Times", "url": "https://www.ft.com/content/3a95a04c-bdda-468f-ac54-5a979b1890d5", "date": "Dec 24, 2026"}]
+  },
+  {
+   "tag": "Energy",
+   "title": "Energy prices are easing, and some are betting on gold",
+   "what": "Bloomberg reports European natural gas is heading for its longest run of weekly declines in more than three years on mild weather and strong supply (Dec 24). CNBC covers Britain's Rosebank oil field as a test of balancing energy supply and climate goals. A MarketWatch opinion column argues the Fed will turn dovish sooner than expected, which it says would help gold and silver. That last one is a writer's view, not news.",
+   "why": "Cheaper energy lowers headline inflation and helps consumers and energy-hungry industry, but it can mislead: the Fed focuses on core inflation, which is still rising. Gold usually does best when real interest rates fall, so the gold bet depends on rate cuts the Fed is not signalling.",
+   "watch": "European gas storage through January, oil prices, and real yields (rates minus inflation).",
+   "q": {"q": "Energy prices fall. Does that mean inflation is beaten?", "a": "No. It lowers headline inflation, but the Fed targets core inflation, which strips out food and energy and is still climbing."},
    "src": [
-    {
-     "name": "LinkedIn post by Tuan Nguyen (RSM US), read from Vivek's feed",
-     "url": "https://www.linkedin.com/feed/",
-     "date": "Dec 23, 2026"
-    }
+    {"name": "Bloomberg", "url": "https://www.bloomberg.com/news/articles/2026-12-24/european-gas-set-for-longest-run-of-weekly-declines-since-2023", "date": "Dec 24, 2026"},
+    {"name": "CNBC", "url": "https://www.cnbc.com/2026/12/24/rosebank-oil-field-uk-approval-north-sea.html", "date": "Dec 24, 2026"},
+    {"name": "MarketWatch (opinion)", "url": "https://www.marketwatch.com/story/this-bullish-set-up-for-gold-and-silver-has-only-occurred-twice-in-27-years-heres-what-could-trigger-it-349e1d49", "date": "Dec 24, 2026"}
    ]
+  },
+  {
+   "tag": "Markets",
+   "title": "IPOs are booming, but public markets are still shrinking",
+   "what": "Carlsberg's Indian unit rose 18% on its Mumbai debut after a near-$400mn IPO (Bloomberg, FT, Dec 24). The FT also covers SpaceX's planned $1.8tn IPO. But WSJ argues this year's blockbuster IPOs were not a win for public markets: the number of listed companies keeps shrinking as the biggest firms crowd out everyone else (Dec 24). Read from headlines and summaries.",
+   "why": "A hot IPO market is a late-cycle sign of strong risk appetite. Fewer listed companies, with giants on top, means index funds are more concentrated than they look: owning 'the market' increasingly means owning a few mega-caps.",
+   "watch": "Whether the SpaceX IPO goes ahead and how it prices, and first-day pops as a gauge of froth.",
+   "q": {"q": "A new stock jumps 18% on day one. Who gained?", "a": "Investors who got shares at the IPO price. The company left that money on the table, and buyers on day one paid the higher price."},
+   "src": [
+    {"name": "Bloomberg", "url": "https://www.bloomberg.com/news/articles/2026-12-24/carlsberg-india-set-to-debut-as-liquor-makers-line-up-ipos", "date": "Dec 24, 2026"},
+    {"name": "Financial Times", "url": "https://www.ft.com/content/d65ad505-c790-424c-9769-9a9c6ffa8fc4", "date": "Dec 24, 2026"},
+    {"name": "WSJ", "url": "https://www.wsj.com/finance/investing/why-this-years-blockbuster-ipos-werent-a-win-for-public-markets-5663b844", "date": "Dec 24, 2026"}
+   ]
+  },
+  {
+   "tag": "Banks",
+   "title": "The Fed freezes the extra capital charge for the biggest banks",
+   "what": "The Federal Reserve Board said the additional capital requirement for the largest, most complex banks will stay at 2026 levels through Dec 31, 2027, until its final rule revising the requirement takes effect (press release, Dec 21).",
+   "why": "Capital is the cushion banks must hold against losses. Holding the charge flat, rather than raising it, frees big banks to keep paying dividends and buying back stock, and removes one regulatory uncertainty for bank shares, which also make up a large part of the TSX.",
+   "watch": "The final rule's wording and timing, and big-bank buyback announcements.",
+   "q": {"q": "Why do bank investors care about capital rules?", "a": "Every dollar a bank must hold as capital is a dollar it cannot lend, pay out or use to buy back shares, so rules directly cap returns to shareholders."},
+   "src": [{"name": "Federal Reserve", "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261221a.htm", "date": "Dec 21, 2026"}]
   },
   {
    "tag": "LinkedIn",
@@ -25,99 +88,8 @@
    "what": "A Dec 24 LinkedIn post from the page Global Markets Investor said mainland Chinese investors bought a net $12 billion of US stocks in the first 10 months of 2026, the first yearly inflow since 2022, while China's reported Treasury holdings fell $126 billion to $559 billion, the lowest since 2008. It added that foreign buying of US assets slowed near year-end on doubts about AI spending. These numbers are the post's, from US flow data it did not link; I did not verify them.",
    "why": "Foreign money is a big buyer of US markets. If big holders shift from Treasuries to stocks, bond yields can stay higher, and a slowdown in foreign buying of AI-heavy US stocks is one more risk to that trade.",
    "watch": "The next US Treasury capital-flow (TIC) report and whether foreign stock buying keeps slowing.",
-   "q": {
-    "q": "Why can a foreign holder selling Treasuries push US yields up?",
-    "a": "Fewer buyers for the same bonds means lower prices, and bond prices and yields move in opposite directions."
-   },
-   "src": [
-    {
-     "name": "LinkedIn post by Global Markets Investor, read from Vivek's feed",
-     "url": "https://www.linkedin.com/feed/",
-     "date": "Dec 24, 2026"
-    }
-   ]
-  },
-  {
-   "tag": "Chips",
-   "title": "Broadcom jumped on earnings. Was buying before it smart?",
-   "what": "Broadcom reported results and AI revenue guidance that beat expectations. The stock rose 8.7% in one day. It closed at $316.37 on Dec 9, just before the report, and $399.79 on Dec 21.",
-   "why": "Buying at that Dec 9 close would be up 26.4% now. But the same week AMD fell about 4% on the same theme. Before the report you faced a coin-flip gap. The win does not prove the decision was good: that is hindsight bias. Broadcom is also still 17% below its 52-week high and fell 39.5% from peak to trough this year.",
-   "watch": "Does guidance keep rising, or has the market priced in perfection?",
-   "q": {
-    "q": "You bought Broadcom the day before earnings and made 26%. Was it a good decision?",
-    "a": "You can't tell from the result. Judge it by the risk you took and whether the position size fit your plan. A coin flip that lands your way is still a coin flip."
-   },
-   "src": [
-    {
-     "name": "Motley Fool (cited in Lesson 1; article link not kept)",
-     "url": "https://www.fool.com/",
-     "date": "Dec 2026"
-    },
-    {
-     "name": "247wallst (cited in Lesson 1; article link not kept)",
-     "url": "https://247wallst.com/",
-     "date": "Dec 2026"
-    }
-   ]
-  },
-  {
-   "tag": "Chips",
-   "title": "Micron beat, then fell. Why?",
-   "what": "Micron reported a $63.61B quarter and said its HBM memory is sold out through 2027. The stock still closed at $859.81 on earnings day and fell to $800 by Dec 21 (-7.0%). It is down 34% from its 52-week high but up 189% in a year.",
-   "why": "The market already priced in great news. Memory is cyclical, so investors worry about the peak and ask whether growth is still accelerating. Micron also flagged export controls and weak China consumer demand. A strong result can sell off when expectations are higher than the result.",
-   "watch": "Memory prices, HBM supply deals, and any export-control change.",
-   "q": {
-    "q": "Why can a company beat forecasts and its stock fall?",
-    "a": "Price already contains expectations. What moves it is the result versus those expectations, and the outlook, not the result alone."
-   },
-   "src": [
-    {
-     "name": "Reuters (cited in Lesson 1; article link not kept)",
-     "url": "https://www.reuters.com/",
-     "date": "Dec 17, 2026"
-    }
-   ]
-  },
-  {
-   "tag": "Policy",
-   "title": "The House voted to tighten chip export limits",
-   "what": "On Dec 21 a New York Times headline reported the House voting unanimously to tighten chip export restrictions. I found no source confirming a Senate vote, so this is not law. A bill needs both chambers and a signature.",
-   "why": "Tighter export controls cut sales to China for US chipmakers, which Micron already named as a headwind. For a portfolio it adds policy risk to the AI trade you may hold through ETFs and single stocks.",
-   "watch": "Senate action, and whether the bill carries exceptions for allied countries.",
-   "q": {
-    "q": "Does a unanimous House vote make the export rules law?",
-    "a": "No. Both chambers must pass it and the President must sign. Treat it as a risk rising, not an event that has happened."
-   },
-   "src": [
-    {
-     "name": "New York Times (cited in Lesson 1; article link not kept)",
-     "url": "https://www.nytimes.com/",
-     "date": "Dec 21, 2026"
-    }
-   ]
-  },
-  {
-   "tag": "Private markets",
-   "title": "Private credit funds limit withdrawals",
-   "what": "Morgan Stanley's North Haven Private Income fund ($6bn) limited redemptions for a fourth quarter: holders asked to withdraw 9.1% of shares. In Australia, Metrics is restricting redemptions until April 2028. BlackRock's flagship private credit fund saw fewer requests (Dec 16).",
-   "why": "These funds lend to mid-sized companies and hold illiquid loans, but promise periodic withdrawals. When too many ask at once, the fund pays only up to its cap. That is a liquidity mismatch, and it means money you thought was available can be stuck for years.",
-   "watch": "Whether requests keep rising, and whether other funds start gating.",
-   "q": {
-    "q": "Why can a private credit fund say no to your withdrawal?",
-    "a": "Its loans cannot be sold quickly, so it caps payouts (a gate) to protect remaining investors from forced sales."
-   },
-   "src": [
-    {
-     "name": "Citywire (cited in Lesson 1; article link not kept)",
-     "url": "https://citywire.com/",
-     "date": "Dec 2026"
-    },
-    {
-     "name": "Reuters (cited in Lesson 1; article link not kept)",
-     "url": "https://www.reuters.com/",
-     "date": "Dec 16, 2026"
-    }
-   ]
+   "q": {"q": "Why can a foreign holder selling Treasuries push US yields up?", "a": "Fewer buyers for the same bonds means lower prices, and bond prices and yields move in opposite directions."},
+   "src": [{"name": "LinkedIn post by Global Markets Investor, read from Vivek's feed", "url": "https://www.linkedin.com/feed/", "date": "Dec 24, 2026"}]
   }
  ]
 }

@@ -1,9 +1,13 @@
-// Invest Desk phone app. Paper and teaching only. All state stays on this phone (localStorage).
+// Invest Desk: a portfolio manager's morning screen. Paper and teaching only, not advice. All state stays on this phone.
 const FEED = "https://itwpdhbtklqgcmlzpphe.supabase.co/functions/v1/desk-feed";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("desk." + k)) ?? d } catch { return d } }, set(k, v) { localStorage.setItem("desk." + k, JSON.stringify(v)) } };
 const pc = v => v == null ? '<span class="na">n/a</span>' : `<span class="${v >= 0 ? "up" : "dn"}">${v > 0 ? "+" : ""}${(+v).toFixed(1)}%</span>`;
+const money = v => v == null ? '<span class="na">n/a</span>' : "$" + Math.round(+v).toLocaleString();
+const when = at => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const NA = '<span class="na">not available yet</span>';
+const card = (title, body, foot) => `<section class="card">${title ? `<h3>${title}</h3>` : ""}${body}${foot ? `<div class="n">${foot}</div>` : ""}</section>`;
 
 // ---- tappable glossary: every known term in a text opens an explanation ----
 const GL = {}; GLOSSARY.forEach(g => [g.k, ...(g.a || [])].forEach(n => GL[n.toLowerCase()] = g));
@@ -16,28 +20,105 @@ document.addEventListener("click", e => {
   else if (c || e.target.id === "sheet") $("#sheet").hidden = true;
 });
 
-// ---- live feed ----
+// ---- data: cloud feed (every 5 min) + explained stories (daily) ----
 let FEEDDATA = null;
-async function loadFeed() { try { const r = await fetch(FEED); if (!r.ok) throw 0; FEEDDATA = await r.json(); $("#stamp").textContent = "feed " + new Date(FEEDDATA.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } catch { $("#stamp").textContent = FEEDDATA ? "feed stale" : "feed offline" } if (view === "live" || view === "news") render() }
+async function loadFeed() { try { const r = await fetch(FEED); if (!r.ok) throw 0; FEEDDATA = await r.json(); $("#stamp").textContent = "updated " + new Date(FEEDDATA.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } catch { $("#stamp").textContent = FEEDDATA ? "feed stale" : "offline" } if (view !== "lab") render() }
 const normTape = d => { if (!d) return null; if (d.items) return d.items; if (!d.groups) return null; const o = []; for (const g of Object.values(d.groups)) { for (const r of g.rows || []) o.push({ symbol: r.symbol, price: r.price, chg_pct: +r.chg === 0 ? null : r.chg }) } return o }; // cloud rows carry 0.00 when the change is unknown
-const find = s => { const it = normTape(FEEDDATA?.desk_markets) || []; return it.find(i => i.symbol === s) };
-
-// ---- NEWS: every story explained ----
-// Stories load from stories.json (written daily by /news); content.js is the offline fallback.
+const tapeAll = () => [...(normTape(FEEDDATA?.desk_markets) || []), ...(normTape(FEEDDATA?.desk_rates_fx) || []), ...(normTape(FEEDDATA?.desk_commodities) || [])];
 let ST = STORIES, AS = ASOF;
-fetch("stories.json?" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => { if (j.stories && j.stories.length) { ST = j.stories; AS = j.asof; if (view === "news") render() } }).catch(() => { });
+fetch("stories.json?" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => { if (j.stories && j.stories.length) { ST = j.stories; AS = j.asof; if (view !== "lab") render() } }).catch(() => { });
+const wire = () => { const seen = new Set(); return (FEEDDATA?.desk_headlines?.items || []).filter(i => /^https:\/\//.test(i.u) && !seen.has(i.t) && seen.add(i.t)) };
+
+// ---- themes: every wire headline is sorted and explained at theme level (rules, no AI) ----
+const THEMES = [
+  { n: "Rates & central banks", rx: /\b(fed|fomc|powell|rates?|yields?|treasur\w*|bonds?|inflation|pce|cpi|central banks?|bank of canada|ecb|boj|hikes?|cuts?)\b/i, src: /Federal Reserve|Bank of Canada/,
+    why: "The price of money. Higher yields lower what future profits are worth today, which hits long-duration growth stocks and existing bonds, and they raise the return on cash.", watch: "US 2-year and 10-year yields, Fed and Bank of Canada decisions, inflation prints versus forecast." },
+  { n: "Trade & policy", rx: /\b(tariffs?|trade|china|chinese|exports?|export-control\w*|sanctions?|congress|senate|house|trump|bill|regulat\w*|white house|truce|government|guardrails)\b/i,
+    why: "Policy changes who can sell what to whom. Tariffs and export controls move costs, margins and supply chains, and hit sectors unevenly (chips, autos, materials).", watch: "Is it a proposal, one chamber's vote, or law? Only enacted rules change cash flows." },
+  { n: "AI & tech", rx: /\b(ai|nvidia|chips?|semiconductors?|micron|broadcom|amd|openai|altman|data cent(er|re)s?|tech|apple|microsoft|alphabet|google|amazon|meta|tesla)\b/i,
+    why: "AI spending is the market's biggest earnings driver and its biggest concentration risk: a handful of mega-caps make up a large share of index returns.", watch: "Hyperscaler capex guidance, chip demand, and whether valuations still assume perfection." },
+  { n: "Energy & commodities", rx: /\b(oil|crude|opec|gas|gold|silver|copper|commodit\w*|rare[- ]earths?|lithium|solar|energy|brent|wti)\b/i,
+    why: "Commodities feed inflation and margins. Higher oil helps producers and hurts transport and consumers; gold tends to rise when real yields fall or fear rises.", watch: "Oil versus inflation expectations; gold versus real yields." },
+  { n: "Economy", rx: /\b(gdp|jobs|payrolls?|unemployment|consumers?|retail|recession|econom\w*|housing|home sales|spending|wages|confidence|holiday|travel|storms?)\b/i,
+    why: "Growth and the consumer drive earnings. Strong data supports profits but can keep rates higher for longer; weak data does the reverse.", watch: "The next jobs, inflation and GDP releases against consensus." },
+  { n: "Canada", rx: /\b(canada|canadian|tsx|loonie|ottawa|toronto)\b/i,
+    why: "Your home market and currency. Bank of Canada policy, oil and the loonie drive TSX banks and energy, and change what US assets are worth in CAD.", watch: "USD/CAD, the Bank of Canada, oil." },
+  { n: "Companies & deals", rx: /\b(mergers?|acqui\w*|takeovers?|bids?|deals?|earnings|profits?|revenue|ipo|stake|buybacks?|ceo|shares?|stocks?)\b/i,
+    why: "Company news moves single stocks. Judge it against what was expected, not in isolation, and ask whether it changes long-run cash flows.", watch: "Guidance and margins, not just the headline beat or miss." },
+  { n: "Markets", rx: /\b(s&p|dow|nasdaq|markets?|rally|sell-?off|wall street|futures|volatility|vix)\b/i,
+    why: "The market's overall risk mood. Breadth (how many stocks join a move) and volatility tell you how sturdy a rally is.", watch: "Broad gains or a few leaders? Is the VIX rising with prices?" }];
+const OTHER = { n: "Personal finance & other", why: "Low signal for a portfolio: personal-finance columns, lifestyle and property stories. Skim only.", watch: "" };
+const themeOf = i => THEMES.find(t => (t.src && t.src.test(i.s)) || t.rx.test(i.t)) || OTHER;
 const srcs = s => (s.src || []).filter(u => /^https:\/\//.test(u.url)).map(u => `<a href="${esc(u.url)}" rel="noopener" target="_blank">${esc(u.name)}${u.date ? " (" + esc(u.date) + ")" : ""}</a>`).join(" · ");
+
+// ---- BRIEF: the morning note ----
+const BOOKN = { A_fundamental: "A · Fundamental", B_active: "B · Active swing", C_options: "C · Options", BENCH_spy: "SPY benchmark" };
+const bookName = n => BOOKN[n] || n;
+function vBrief() {
+  const d = FEEDDATA || {}, b = d.desk_brief, p = d.desk_paper, a = d.desk_alerts;
+  const books = p?.books || [], bench = books.find(k => /BENCH/.test(k.name)), A = books.find(k => k.name === "A_fundamental");
+  const reg = b?.regime || "n/a", rc = /on|bull|up/i.test(reg) ? "up" : /off|bear|down/i.test(reg) ? "dn" : "mid";
+  const tiles = tapeAll().slice(0, 12).map(i => `<div><span class="n">${x(i.name || i.symbol)}</span><b>${esc(i.price)}</b>${pc(i.chg_pct)}</div>`).join("");
+  const kpi = A ? `<div class="kpi"><div>Book A today<b>${pc(A.day_pct)}</b></div><div>SPY today<b>${pc(bench?.day_pct ?? p.benchmark_day_pct)}</b></div><div>Book A since start<b>${pc(A.total_pct)}</b></div><div>vs SPY<b>${bench ? pc(A.total_pct - bench.total_pct) : NA}</b></div><div>Max drawdown<b>${pc(A.drawdown_pct)}</b></div></div>` : NA;
+  return `<section class="card hero"><div class="n">${new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · Toronto</div>
+    <h2>Market regime: <span class="pill ${rc}">${x(reg)}</span></h2><p>${esc(b?.why || "")}</p>${kpi}<div class="n">Paper money, simulated. ${esc(p?.asof || "")}</div></section>` +
+    card("Tape", tiles ? `<div class="tiles">${tiles}</div>` : NA, "Last daily close (delayed). Tap a name to learn it.") +
+    card("Today's stories", ST.slice(0, 4).map(s => `<p class="li" data-v="news"><span class="tag">${esc(s.tag)}</span> ${esc(s.title)}</p>`).join("") + `<button class="btn sm" data-v="news">All news, explained</button>`, `Explained as of ${esc(AS)}`) +
+    card("What I'm watching", `<ul>${ST.slice(0, 5).map(s => `<li>${x(s.watch)}</li>`).join("")}</ul>`) +
+    card("Calendar & alerts", a?.items?.length ? `<table>${a.items.map(i => `<tr><td>${i.level === "high" ? "⚑ " : ""}${esc(i.title)}</td><td class="n">${esc(when(i.ts))}</td></tr>`).join("")}</table>` : NA, a?.asof) +
+    card("On the bench (screen leaders, not owned)", b?.top_ideas?.length ? b.top_ideas.map(s => `<span class="chip">${esc(s)}</span>`).join("") : NA, "Top of the desk's quality/value screen. Research only, not advice.");
+}
+
+// ---- NEWS: explained stories + every headline from every source, sorted and explained by theme ----
+let TAG = "All";
 function vNews() {
-  const strip = ["SPY", "QQQ", "^VIX", "^TNX", "CAD=X"].map(s => { const i = find(s); return i ? `<span class="chip t" data-k="${esc(s.toLowerCase())}">${esc(s)} ${esc(i.price)} ${pc(i.chg_pct)}</span>` : "" }).join("");
-  const hl = (FEEDDATA?.desk_headlines?.items || []).filter(i => /^https:\/\//.test(i.u));
-  const bySrc = {}; hl.forEach(i => (bySrc[i.s] ||= []).push(i)); // feed is newest-first, so each group is too
-  const when = at => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  const wire = hl.length ? `<article class="card"><span class="tag">Live wire</span><p class="n">Headlines from ${Object.keys(bySrc).length} sources, updated every 30 min, not explained yet. Tap a source to open it. Some articles are paywalled. Explained stories are below.</p>${Object.entries(bySrc).map(([s, items]) => `<details><summary><b>${esc(s)}</b> <span class="n">${items.length} · latest ${when(items[0].at)}</span></summary>${items.map(i => `<p><a href="${esc(i.u)}" rel="noopener" target="_blank">${esc(i.t)}</a> <span class="n">${when(i.at)}</span></p>`).join("")}</details>`).join("")}</article>` : "";
-  return `<p class="n">Tap any dotted word to learn it. Explained stories as of ${esc(AS)}.</p><div class="strip">${strip || '<span class="na">live prices not loaded</span>'}</div>${wire}` +
-    ST.map(s => `<article class="card"><span class="tag">${esc(s.tag)}</span><h3>${esc(s.title)}</h3>
-    <h4>What happened</h4><p>${x(s.what)}</p><h4>Why it matters</h4><p>${x(s.why)}</p><h4>What to watch</h4><p>${x(s.watch)}</p>
-    <details><summary>Test yourself</summary><p><b>${esc(s.q.q)}</b></p><p class="why">${x(s.q.a)}</p></details>${s.src ? `<p class="n">Sources: ${srcs(s)}</p>` : ""}</article>`).join("") +
-    `<p class="n">Headlines and snippets only; full articles were not read. Not advice.</p>`;
+  const w = wire(), bySrc = {}; w.forEach(i => (bySrc[i.s] ||= []).push(i));
+  const li = ST.filter(s => s.tag === "LinkedIn").length;
+  const cov = Object.entries(bySrc).map(([s, it]) => `<span class="chip">${esc(s)} <b>${it.length}</b></span>`).join("") + `<span class="chip">LinkedIn <b>${li}</b></span><span class="chip na">Reuters: blocked</span>`;
+  const tags = ["All", ...new Set(ST.map(s => s.tag))], shown = ST.filter(s => TAG === "All" || s.tag === TAG);
+  const stories = shown.map(s => `<article class="card"><span class="tag">${esc(s.tag)}</span><h3>${esc(s.title)}</h3>
+    <h4>What happened</h4><p>${x(s.what)}</p><h4>Why it matters for a portfolio</h4><p>${x(s.why)}</p><h4>What to watch</h4><p>${x(s.watch)}</p>
+    <details><summary>Test yourself</summary><p><b>${esc(s.q.q)}</b></p><p class="why">${x(s.q.a)}</p></details>${s.src ? `<p class="n">Sources: ${srcs(s)}</p>` : ""}</article>`).join("");
+  const groups = new Map(); w.forEach(i => { const t = themeOf(i); if (!groups.has(t)) groups.set(t, []); groups.get(t).push(i) });
+  const order = [...THEMES, OTHER].filter(t => groups.has(t));
+  const row = i => `<p class="hl"><a href="${esc(i.u)}" rel="noopener" target="_blank">${esc(i.t)}</a><br><span class="src">${esc(i.s)}</span> <span class="n">${when(i.at)}</span></p>`;
+  const themed = order.map(t => { const it = groups.get(t); return `<section class="card"><h3>${esc(t.n)} <span class="n">${it.length}</span></h3><p class="why"><b>Why it matters:</b> ${x(t.why)}${t.watch ? `<br><b>Watch:</b> ${x(t.watch)}` : ""}</p>${it.slice(0, 5).map(row).join("")}${it.length > 5 ? `<details><summary>${it.length - 5} more</summary>${it.slice(5).map(row).join("")}</details>` : ""}</section>` }).join("");
+  return card("Coverage", `<div class="strip">${cov}</div>`, "Headlines refresh every 30 minutes. Explained stories are written each weekday morning from these sources plus LinkedIn. Some links are paywalled.") +
+    `<h2 class="sec">Explained <span class="n">as of ${esc(AS)}</span></h2><div class="strip">${tags.map(t => `<button class="btn sm ${t === TAG ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>${stories}` +
+    `<h2 class="sec">The wire, sorted by theme <span class="n">${w.length} headlines</span></h2>${themed || card("", NA)}` +
+    `<p class="n">Theme notes explain why that kind of news matters; individual wire headlines are not read in full. Not advice.</p>`;
+}
+
+// ---- PORTFOLIO: books vs benchmark, weights, risk flags ----
+function vBook() {
+  const p = FEEDDATA?.desk_paper; if (!p) return card("Portfolio", NA);
+  const books = p.books || [], bench = books.find(k => /BENCH/.test(k.name)), pos = p.positions || [];
+  const sum = `<table class="tight"><tr class="n"><td>Book</td><td>Equity</td><td>Today</td><td>Total</td><td>vs SPY</td><td>Max DD</td></tr>${books.map(k => `<tr><td>${esc(bookName(k.name))}</td><td>${money(k.equity)}</td><td>${pc(k.day_pct)}</td><td>${pc(k.total_pct)}</td><td>${bench && !/BENCH/.test(k.name) ? pc(k.total_pct - bench.total_pct) : "—"}</td><td>${pc(k.drawdown_pct)}</td></tr>`).join("")}</table>`;
+  const detail = books.filter(k => !/BENCH/.test(k.name)).map(k => {
+    const hs = pos.filter(h => h.book === k.name), inv = hs.reduce((a, h) => a + (h.value || 0), 0), eq = k.equity || 0;
+    if (!hs.length) return card(esc(bookName(k.name)), `<p>All cash: ${money(eq)}. No open positions.</p>`);
+    const wt = h => eq ? h.value / eq * 100 : null, big = hs.filter(h => h.symbol !== "SPY").sort((a, b) => b.value - a.value)[0];
+    const flags = [];
+    hs.forEach(h => { const w = wt(h);
+      if (h.symbol !== "SPY" && w > 15) flags.push(`${esc(h.symbol)} is ${w.toFixed(0)}% of the book: above a 15% single-name limit.`);
+      if (h.pl_pct != null && h.pl_pct <= -5) flags.push(`${esc(h.symbol)} is ${h.pl_pct.toFixed(1)}% below cost: re-check the thesis.`);
+      if (h.stop && h.last) flags.push(`${esc(h.symbol)} is ${((h.last / h.stop - 1) * 100).toFixed(1)}% above its stop (${(+h.stop).toFixed(2)}).`) });
+    return card(esc(bookName(k.name)),
+      `<div class="kpi"><div>Invested<b>${eq ? (inv / eq * 100).toFixed(0) + "%" : "n/a"}</b></div><div>Cash<b>${money(eq - inv)}</b></div><div>Names<b>${hs.length}</b></div><div>Largest single stock<b>${big ? esc(big.symbol) + " " + wt(big).toFixed(0) + "%" : "—"}</b></div></div>
+      <table><tr class="n"><td>Holding · why owned</td><td>Weight</td><td>P/L</td></tr>${hs.sort((a, b) => b.value - a.value).map(h => `<tr><td><b>${esc(h.symbol)}</b> <span class="n">${esc(h.qty)} @ ${esc(h.avg_cost)} → ${h.last ?? "n/a"}</span><div class="n">${x(String(h.why || "").replace(/^[^:]+:\s*/, ""))}</div></td><td>${wt(h) == null ? "n/a" : wt(h).toFixed(1) + "%"}</td><td>${pc(h.pl_pct)}</td></tr>`).join("")}</table>
+      ${flags.length ? `<h4>Risk check</h4><ul>${flags.map(f => `<li>${f}</li>`).join("")}</ul>` : `<h4>Risk check</h4><p class="ok">No limit breaches.</p>`}`,
+      `Prices: last daily close ${esc(hs[0]?.date || "")}.`);
+  }).join("");
+  return card("Books vs benchmark", sum, `${esc(p.label || "Paper")} · ${esc(p.asof || "")}`) + detail +
+    `<p class="n">Simulated paper trades, not real money and not advice. Negative results are shown as they are.</p>`;
+}
+
+// ---- MARKETS ----
+function vMkts() {
+  const d = FEEDDATA || {}, l = d.desk_learn;
+  const tape = (t, raw) => { const it = normTape(raw); return card(t, it && it.length ? `<table>${it.map(i => `<tr><td>${x(i.name || i.symbol)}</td><td>${esc(i.price)}</td><td>${pc(i.chg_pct)}</td></tr>`).join("")}</table>` : NA, raw && (raw.asof || raw.as_of)) };
+  return tape("Equities & volatility", d.desk_markets) + tape("Rates & FX", d.desk_rates_fx) + tape("Commodities", d.desk_commodities) +
+    card("If you had bought before the move", l?.items ? `<table>${l.items.map(i => i.status ? `<tr><td>${esc(i.symbol)}</td><td class="na">${esc(i.status)}</td></tr>` : `<tr><td>${esc(i.symbol)}<div class="n">${esc(i.event || "")}</div></td><td>${pc(i.ret_pct)}<div class="n">SPY ${pc(i.spy_pct)}</div></td></tr>`).join("")}</table>` : NA, esc(l?.note || ""));
 }
 
 // ---- BUILD: portfolio game ----
@@ -131,29 +212,19 @@ function vLearn() {
     `<section class="card"><h3>Glossary</h3><input class="search" placeholder="Search terms" data-gs>${GLOSSARY.map(g => `<div class="gi" data-t="${esc(g.k.toLowerCase())}"><b class="t" data-k="${esc(g.k.toLowerCase())}">${esc(g.k)}</b></div>`).join("")}</section>`;
 }
 
-// ---- LIVE ----
-function vLive() {
-  const d = FEEDDATA; if (!d) return '<p class="na">Feed not loaded yet. Pull to refresh when online.</p>';
-  const sec = (t, body, asof) => `<section class="card"><h3>${t}</h3>${body ?? '<span class="na">not available (not published yet)</span>'}${asof ? `<div class="n">as of ${esc(asof)}</div>` : ""}</section>`;
-  const tape = (t, raw) => { const it = normTape(raw); return sec(t, it && it.length ? `<table>${it.map(i => `<tr><td>${x(i.name || i.symbol)}</td><td>${esc(i.price)}</td><td>${pc(i.chg_pct)}</td></tr>`).join("")}</table>` : null, raw && (raw.asof || raw.as_of)) };
-  const p = d.desk_paper, b = d.desk_brief, l = d.desk_learn, a = d.desk_alerts;
-  return tape("Indices & movers", d.desk_markets) + tape("Rates & FX", d.desk_rates_fx) + tape("Commodities", d.desk_commodities) +
-    sec("Paper books (simulated)", p && p.books ? `<table>${p.books.map(b => `<tr><td>${esc(b.name)}</td><td>${esc(b.equity)}</td><td>${pc(b.day_pct)}</td></tr>`).join("")}</table>` : null, p?.asof) +
-    sec("Paper holdings: what each book bought and why", p && p.positions ? (p.positions.length ? Object.entries(p.positions.reduce((g, h) => ((g[h.book] ||= []).push(h), g), {})).map(([bk, hs]) =>
-      `<h4>${esc(bk)}</h4><table>${hs.map(h => `<tr><td><b>${esc(h.symbol)}</b> <span class="n">${esc(h.qty)} @ ${esc(h.avg_cost)}</span><div class="n">${x(String(h.why || "").replace(/^[^:]+:\s*/, ""))}${h.stop ? ` · stop ${(+h.stop).toFixed(2)}` : ""}${h.target ? ` · target ${(+h.target).toFixed(2)}` : ""}</div></td><td>${h.last ?? '<span class="na">n/a</span>'}<div class="n">${esc(h.date || "")}</div></td><td>${pc(h.pl_pct)}</td></tr>`).join("")}</table>`).join("") +
-      `<div class="n">Simulated paper trades, not real money and not advice. Prices are the last daily close.</div>` : '<span class="na">no open paper positions</span>') : null, p?.asof) +
-    sec("Regime", b ? `<b>${x(b.regime || "n/a")}</b><div class="n">${esc(b.why || "")}</div>` : null, b?.asof) +
-    sec("If bought before the move", l && l.items ? `<table>${l.items.map(i => i.status ? `<tr><td>${esc(i.symbol)}</td><td class="na">${esc(i.status)}</td></tr>` : `<tr><td>${esc(i.symbol)}<div class="n">${esc(i.event || "")}</div></td><td>${pc(i.ret_pct)}<div class="n">SPY ${pc(i.spy_pct)}</div></td></tr>`).join("")}</table><div class="n">${esc(l.note)}</div>` : null, l?.asof) +
-    sec("Alerts", a && a.items && a.items.length ? `<table>${a.items.map(i => `<tr><td>${esc(i.title)}</td></tr>`).join("")}</table>` : null, a?.asof);
-}
+// ---- LAB: portfolio game, options payoffs, lessons ----
+let LAB = store.get("lab", "build");
+const vLab = () => `<div class="seg">${[["build", "Build a portfolio"], ["opt", "Options"], ["learn", "Learn"]].map(([k, n]) => `<button class="btn sm ${k === LAB ? "on" : ""}" data-lab="${k}">${n}</button>`).join("")}</div>` + ({ build: vBuild, opt: vOpt, learn: vLearn }[LAB])();
 
 // ---- shell ----
-const V = { news: vNews, build: vBuild, opt: vOpt, learn: vLearn, live: vLive };
-let view = store.get("view", "news");
+const V = { brief: vBrief, news: vNews, book: vBook, mkts: vMkts, lab: vLab };
+let view = store.get("view2", "brief"); if (!V[view]) view = "brief";
 function render() { const y = scrollY; $("#main").innerHTML = V[view](); document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); scrollTo(0, y) }
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-v],[data-pre],[data-norm],[data-str],[data-ans],[data-qreset]"); if (!b) return;
-  if (b.dataset.v) { view = b.dataset.v; store.set("view", view); scrollTo(0, 0) }
+  const b = e.target.closest("[data-v],[data-lab],[data-tag],[data-pre],[data-norm],[data-str],[data-ans],[data-qreset]"); if (!b) return;
+  if (b.dataset.v) { view = b.dataset.v; store.set("view2", view); render(); scrollTo(0, 0); return }
+  else if (b.dataset.lab) { LAB = b.dataset.lab; store.set("lab", LAB) }
+  else if (b.dataset.tag) { TAG = b.dataset.tag }
   else if (b.dataset.pre) { W = [...PRE[b.dataset.pre]]; store.set("w", W) }
   else if (b.dataset.norm) { const t = W.reduce((a, c) => a + c, 0) || 1; W = W.map(v => Math.round(v / t * 100)); store.set("w", W) }
   else if (b.dataset.str) { OP.k = b.dataset.str; const S = OP.s, d = DEF[OP.k]; Object.assign(OP, { k1: +(S * d[0]).toFixed(2), k2: +(S * d[1]).toFixed(2), p1: +(S * d[2]).toFixed(2), p2: +(S * d[3]).toFixed(2) }); store.set("op", OP) }
@@ -169,4 +240,5 @@ document.addEventListener("input", e => {
   else if (t.dataset.gs != null) { const q = t.value.toLowerCase(); document.querySelectorAll(".gi").forEach(g => g.hidden = !g.dataset.t.includes(q)) }
 });
 render(); loadFeed(); setInterval(loadFeed, 300000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadFeed() }); // refresh when the app is reopened
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
